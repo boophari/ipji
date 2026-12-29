@@ -1,5 +1,5 @@
 /* 사업 자료의 모양과 버전 올리기.
- * 모양을 바꿀 때는 SCHEMA를 1 올리고 UPGRADES에 한 단계를 추가하세요. 예전에 저장한 사업도 그대로 열립니다. */
+ * 모양을 바꿀 때는 SCHEMA를 1 올리고 UPGRADES에 한 단계를 추가해주세요. 예전에 저장한 사업도 그대로 열립니다. */
 import { fromTM } from '../core/projection.js';
 import { PROJECT_TYPES, REGIONS, PHASES, WORKS } from '../config/app.config.js';
 
@@ -26,8 +26,8 @@ const UPGRADES = {
   },
 };
 export function upgrade(p) {
-  if (!p || typeof p !== 'object') throw new Error('사업 자료가 아니에요.');
-  let v = p.schema || 2; if (v > SCHEMA) throw new Error('더 최신 버전의 앱에서 만든 자료예요. 앱을 업데이트해주세요.');
+  if (!p || typeof p !== 'object') throw new Error('사업 자료가 아닙니다.');
+  let v = p.schema || 2; if (v > SCHEMA) throw new Error('더 최신 버전의 앱에서 만든 자료입니다. 앱을 업데이트해주세요.');
   while (v < SCHEMA) { p = UPGRADES[v](p); v = p.schema; }
   const base = newProject(), ids = new Set(WORKS.map((w) => w.id));
   const out = { ...base, ...p, conditions: { ...base.conditions, ...p.conditions } };

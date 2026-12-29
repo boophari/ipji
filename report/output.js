@@ -11,9 +11,9 @@ export async function saveFile(bytes, name, ext) {
   const file = `${name}.${ext}`;
   if (globalThis.NativeShare?.postMessage) {
     let s = ''; for (let i = 0; i < bytes.length; i += 16384) s += String.fromCharCode(...bytes.subarray(i, i + 16384));
-    NativeShare.postMessage(JSON.stringify({ name: file, mime: MIME[ext], data: btoa(s) })); return '공유 창을 열었어요.';
+    NativeShare.postMessage(JSON.stringify({ name: file, mime: MIME[ext], data: btoa(s) })); return '공유 창을 열었습니다.';
   }
-  if (!canSave()) throw new Error('미리보기 화면에서는 파일을 저장할 수 없어요. 앱에서 저장해주세요.');
+  if (!canSave()) throw new Error('미리보기 화면에서는 파일을 저장할 수 없습니다. 앱에서 저장해주세요.');
   const url = URL.createObjectURL(new Blob([bytes], { type: MIME[ext] })), a = document.createElement('a');
-  a.href = url; a.download = file; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 10000); return '파일을 저장했어요.';
+  a.href = url; a.download = file; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 10000); return '파일을 저장했습니다.';
 }

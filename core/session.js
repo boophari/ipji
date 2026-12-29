@@ -93,12 +93,12 @@ export function clearBoundary() { S.project.boundary = null; changed('select'); 
 export async function selectByArea(ringLL, minRatio = 0.01) {
   const my = epoch;
   if (ringLL.length < 3) throw new Error('점을 세 개 이상 찍어주세요.');
-  const ring = ringLL.map(toTM); if (!isSimpleRing(ring)) throw new Error('선이 서로 엇갈렸어요. 다시 그려주세요.');
-  const b = bounds([[ringLL]]); if (b[2] - b[0] > 0.03 || b[3] - b[1] > 0.03) throw new Error('영역이 너무 넓어요. 3km 안쪽으로 그려주세요.');
+  const ring = ringLL.map(toTM); if (!isSimpleRing(ring)) throw new Error('선이 서로 엇갈렸습니다. 다시 그려주세요.');
+  const b = bounds([[ringLL]]); if (b[2] - b[0] > 0.03 || b[3] - b[1] > 0.03) throw new Error('영역이 너무 넓습니다. 3km 안쪽으로 그려주세요.');
   const got = await S.source.parcelsInBox(b); if (my !== epoch) return null; addParcels(got.parcels);
   const g = [[ring]], picked = got.parcels.filter((p) => { const full = area(p.xy), a = piecesArea(convexPieces(p.xy, g)); return a > 1 && a / full >= minRatio; });
-  if (!picked.length) throw new Error('이 영역에는 필지가 없어요.');
-  if (picked.length > 200) throw new Error(`필지가 ${picked.length}개예요. 200개 이하로 나눠서 그려주세요.`);
+  if (!picked.length) throw new Error('이 영역에는 필지가 없습니다.');
+  if (picked.length > 200) throw new Error(`필지가 ${picked.length}개입니다. 200개 이하로 나눠서 그려주세요.`);
   S.project.boundary = ringLL; S.project.selected = picked.map((p) => ({ pnu: p.pnu, label: p.label }));
   changed('select'); loadSelected(); return { count: picked.length, skipped: got.skipped };
 }

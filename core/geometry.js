@@ -42,7 +42,7 @@ export function triangulate(ring) {
       if (ids.some((id) => id !== ia && id !== ib && id !== ic && cross(a, b, r[id]) >= -eps && cross(b, c, r[id]) >= -eps && cross(c, a, r[id]) >= -eps && ![a, b, c].some((q) => q[0] === r[id][0] && q[1] === r[id][1]))) continue;
       out.push([a, b, c]); ids.splice(i, 1); cut = true; break;
     }
-    if (!cut) throw new Error('선이 서로 엇갈린 도형이에요.');
+    if (!cut) throw new Error('선이 서로 엇갈린 도형입니다.');
   }
   if (ids.length === 3) out.push(ids.map((i) => r[i]));
   return out;

@@ -44,7 +44,7 @@ export const demoSource = {
   home: () => { const c = at(190, 118); return [c[0], c[1], 18.1]; },
   async search(q) { ready(); const s = q.replace(/\s/g, ''); return wait(parcels.filter((p) => p.label.replace(/\s/g, '').includes(s)).slice(0, 20).map((p) => ({ label: p.label, lon: p.ll[0][0][0][0], lat: p.ll[0][0][0][1], pnu: p.pnu }))); },
   async parcelsInBox() { ready(); return { parcels, skipped: 0 }; },
-  async parcelByPnu(pnu) { ready(); const p = parcels.find((x) => x.pnu === pnu); if (!p) throw new Error('예시 필지가 아니에요.'); return p; },
+  async parcelByPnu(pnu) { ready(); const p = parcels.find((x) => x.pnu === pnu); if (!p) throw new Error('예시 필지가 아닙니다.'); return p; },
   async layer(id) { return wait(LAYERS[id] || []); },
   landuse: async (pnu) => { ready(); return wait(facts.get(pnu).landuse); },
   ledger: async (pnu) => { ready(); return wait(facts.get(pnu).ledger); },

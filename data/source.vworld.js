@@ -23,14 +23,14 @@ function queue(lane, job) {
 }
 
 async function call(op, params, { useKey = key, blob = false, tries = 2 } = {}) {
-  if (!canConnect()) throw new Error('이 화면에서는 실제 자료를 볼 수 없어요. PC에서는 시작 파일로, 휴대폰에서는 설치한 앱으로 열어주세요.');
+  if (!canConnect()) throw new Error('이 화면에서는 실제 자료를 볼 수 없습니다. PC에서는 시작 파일로, 휴대폰에서는 설치한 앱으로 열어주세요.');
   const once = RUNTIME === 'web' ? () => (blob ? webTile(params, useKey) : webCall(op, params, useKey)) : async () => {
     const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 25000);
     try {
       const r = await fetch('/api/call', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Rural-App': '3' }, body: JSON.stringify({ op, key: useKey, params }), signal: ctl.signal, cache: 'no-store' });
       if (blob && r.ok) return await createImageBitmap(await r.blob());
       const j = await r.json().catch(() => null);
-      if (!r.ok || !j) { const e = apiError('', j?.message || '브이월드가 응답하지 않아요.'); e.retry = r.status >= 500 || r.status === 429; throw e; }
+      if (!r.ok || !j) { const e = apiError('', j?.message || '브이월드가 응답하지 않습니다.'); e.retry = r.status >= 500 || r.status === 429; throw e; }
       return j;
     } catch (e) {
       if (e.name === 'AbortError' || e instanceof TypeError) { const x = new Error('인터넷 연결을 확인해주세요.'); x.retry = true; throw x; }
@@ -45,7 +45,7 @@ const box = (b) => `BOX(${b.map((v) => v.toFixed(7)).join(',')})`;
 
 async function pages(op, params, parse, limit = 5) {
   const first = parse(await call(op, { ...params, page: '1' })), all = [first];
-  if (first.pages > limit) throw new Error('범위가 너무 넓어요. 지도를 조금 더 확대해주세요.');
+  if (first.pages > limit) throw new Error('범위가 너무 넓습니다. 지도를 조금 더 확대해주세요.');
   for (let p = 2; p <= first.pages; p++) all.push(parse(await call(op, { ...params, page: String(p) })));
   return all;
 }
@@ -58,7 +58,7 @@ export const vworldSource = {
     const got = await pages('parcelsInBox', { geomFilter: box(b) }, parseParcels, 3);
     return { parcels: got.flatMap((g) => g.parcels).filter((p) => REGIONS.some((r) => p.pnu.startsWith(r.id))), skipped: got.reduce((s, g) => s + g.skipped, 0) };
   },
-  async parcelByPnu(pnu) { const r = parseParcels(await call('parcelByPnu', { attrFilter: 'pnu:=:' + pnu })); const p = r.parcels.find((x) => x.pnu === pnu); if (!p) throw new Error('지적도에서 이 필지를 찾지 못했어요.'); return p; },
+  async parcelByPnu(pnu) { const r = parseParcels(await call('parcelByPnu', { attrFilter: 'pnu:=:' + pnu })); const p = r.parcels.find((x) => x.pnu === pnu); if (!p) throw new Error('지적도에서 이 필지를 찾지 못했습니다.'); return p; },
   async layer(id, b) { return (await pages('layer', { data: id, geomFilter: box(b) }, parseLayer)).flatMap((g) => g.features); },
   landuse: async (pnu) => parseLanduse(await call('landuse', { pnu })),
   ledger: async (pnu) => parseLedger(await call('ledger', { pnu })),

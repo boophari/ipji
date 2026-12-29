@@ -13,7 +13,7 @@ function open() {
 }
 async function tx(mode, fn) {
   const db = await open(); if (!db) return null;
-  return new Promise((ok, no) => { const t = db.transaction('projects', mode), q = fn(t.objectStore('projects')); t.oncomplete = () => ok({ v: q.result }); t.onerror = t.onabort = () => no(new Error('저장 공간이 부족해요.')); });
+  return new Promise((ok, no) => { const t = db.transaction('projects', mode), q = fn(t.objectStore('projects')); t.oncomplete = () => ok({ v: q.result }); t.onerror = t.onabort = () => no(new Error('저장 공간이 부족합니다.')); });
 }
 export const storage = {
   persistent: async () => !!(await open()),

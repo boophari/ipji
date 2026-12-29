@@ -46,4 +46,4 @@ export function ask({ title, text, yes = '확인', no = '취소', danger = false
 /* data-act 이름과 같은 함수를 실행합니다 */
 export function actions(root, map) { root.onclick = (e) => { const b = e.target.closest('[data-act]'); if (b && root.contains(b) && !b.disabled) map[b.dataset.act]?.(b.dataset, b, e); }; }
 export async function busy(btn, label, fn) { const t = btn.innerHTML; btn.disabled = true; btn.textContent = label; try { return await fn(); } finally { if (btn.isConnected) { btn.disabled = false; btn.innerHTML = t; } } }
-export async function copy(text) { try { await navigator.clipboard.writeText(text); toast('복사했어요.'); } catch { toast('직접 선택해서 복사해주세요.'); } }
+export async function copy(text) { try { await navigator.clipboard.writeText(text); toast('복사했습니다.'); } catch { toast('직접 선택해서 복사해주세요.'); } }

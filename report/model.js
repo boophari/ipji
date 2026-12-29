@@ -26,11 +26,11 @@ export function reportModel(project, result, author) {
     uses: result.rows.flatMap((r) => (r.uses || []).map((u) => ({ label: r.label, name: u.name, rel: relLabel[u.rel], date: u.date || '-' }))),
     total: t, siteMemo: project.siteMemo || '',
     notices: [
-      ...(demo ? ['이 조서는 예시 자료로 만들었어요. 실제 업무에 쓰지 마세요.'] : []),
-      ...(failed.length ? [`${failed.length}필지는 일부 자료를 받지 못했어요. '확인 안 됨'으로 적힌 칸을 따로 확인하세요.`] : []),
-      '사전검토용 자료예요. 인허가 대상 여부와 편입면적은 관계기관 협의와 측량으로 확정하세요.',
-      '참고금액은 편입면적에 개별공시지가를 곱한 값이에요. 보상금액이 아니에요.',
-      '면적은 토지대장 면적에 도형이 겹치는 비율을 곱했어요. 측량 성과와 다를 수 있어요.',
+      ...(demo ? ['이 조서는 예시 자료로 만들었습니다. 실제 업무에 쓰지 말아주세요.'] : []),
+      ...(failed.length ? [`${failed.length}필지는 일부 자료를 받지 못했습니다. '확인 안 됨'으로 적힌 칸을 따로 확인해주세요.`] : []),
+      '사전검토용 자료입니다. 인허가 대상 여부와 편입면적은 관계기관 협의와 측량으로 확정해주세요.',
+      '참고금액은 편입면적에 개별공시지가를 곱한 값입니다. 보상금액이 아닙니다.',
+      '면적은 토지대장 면적에 도형이 겹치는 비율을 곱했습니다. 측량 성과와 다를 수 있습니다.',
     ].map(formal),
     file: `${project.name.replace(/[^가-힣a-zA-Z0-9_-]+/g, '_').slice(0, 50)}_입지검토${demo ? '_예시' : ''}`, app: `${APP.name} ${APP.version}`,
   };

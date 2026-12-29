@@ -66,10 +66,10 @@ function evalRegulation(reg, rows, layers) {
   const names = [...why].sort((a, b) => (a === DRAWN) - (b === DRAWN));
   const reason = {
     hit: names.join(', '),
-    touch: [...why].join(', ') + '과 경계가 맞닿아 있어요.',
-    fail: `${missing}필지의 자료를 받지 못해 판단하지 않았어요.`,
-    manual: '자동으로 확인할 수 없는 항목이에요.',
-    none: drawn?.imported && !reg.auto ? '넣은 자료와 겹치지 않아요.' : (reg.noneNote || (reg.owner ? '토지대장에 국공유지가 없어요.' : '토지이용계획에 지정이 없어요.')),
+    touch: [...why].join(', ') + '과 경계가 맞닿아 있습니다.',
+    fail: `${missing}필지의 자료를 받지 못해 판단하지 않았습니다.`,
+    manual: '자동으로 확인할 수 없는 항목입니다.',
+    none: drawn?.imported && !reg.auto ? '넣은 자료와 겹치지 않습니다.' : (reg.noneNote || (reg.owner ? '토지대장에 국공유지가 없습니다.' : '토지이용계획에 지정이 없습니다.')),
   }[status];
   return { ...reg, kind: 'reg', status, reason, found, missing, overlap: hasOverlap && overlap > 0 ? overlap : null, source: drawn?.imported ? drawn.source : null };
 }
