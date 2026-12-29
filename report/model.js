@@ -1,0 +1,37 @@
+/* 조서에 들어갈 내용. 엑셀과 PDF가 같은 내용을 쓰도록 여기서 한 번만 만듭니다. */
+import { APP, PROJECT_TYPES, REGIONS, WORKS } from '../config/app.config.js';
+import { CHECKED_ON } from '../config/permits.config.js';
+import { STATUS } from '../core/analysis.js';
+import { formal } from './formal.js';
+
+export const statusLabel = (i) => i.kind === 'permit' ? { hit: '검토 대상', none: '해당 없음', ask: '정보 필요' }[i.status] : i.id === 'publicland' && i.status === 'none' ? '해당 없음' : STATUS[i.status].label;
+export const relLabel = { in: '포함', conflict: '저촉', touch: '맞닿음' };
+const r1 = (v) => Math.round(v * 10) / 10;
+
+export function reportModel(project, result, author) {
+  const type = PROJECT_TYPES.find((t) => t.id === project.type), t = result.total, demo = project.mode === 'demo', c = project.conditions;
+  const now = new Date(), today = `${now.getFullYear()}. ${now.getMonth() + 1}. ${now.getDate()}.`;
+  const failed = result.rows.filter((r) => ['landuse', 'ledger', 'price'].some((k) => !r.info[k]?.data));
+  return {
+    title: project.name, demo, today, author,
+    overview: [
+      ['사업명', project.name], ['사업 유형', type.name], ['사업 단계', project.phase], ['대상 지역', REGIONS.find((r) => r.id === project.region).name],
+      ['소속 / 작성자', [author.team, author.name].filter(Boolean).join(' / ') || '-'], ['작성일', today], ['자료', demo ? '예시 자료 (실제 땅이 아님)' : '브이월드 (조회일 ' + today + ')'],
+      ['선택 필지', t.count], ['편입면적 (㎡)', r1(t.taken)], ['판단에 쓴 사업면적 (㎡)', r1(t.siteArea)], ['편입 기준', project.boundary ? '직접 그린 사업 경계와 겹치는 부분' : '선택한 필지 전체'],
+      ['용도지역 (㎡)', Object.entries(result.zones).map(([z, a]) => `${z} ${r1(a).toLocaleString('ko-KR')}`).join(', ') || '확인 안 됨'],
+      ['주요 공사', c.works.map((w) => WORKS.find((x) => x.id === w)?.name).filter(Boolean).join(', ') || '입력 안 함'], ['굴착 깊이 (m)', c.dig === '' ? '입력 안 함' : Number(c.dig)], ['계획 연면적 (㎡)', c.floorArea === '' ? '입력 안 함' : Number(c.floorArea)], ['사업 메모', c.memo || '-'],
+    ],
+    parcels: result.rows.map((r) => ({ label: r.label, pnu: r.pnu, jimok: r.jimok || '확인 안 됨', zone: r.zones.join(', ') || '확인 안 됨', ledger: r.ledgerArea ?? '확인 안 됨', drawn: r1(r.full), taken: r1(r.taken), left: r1(r.left), part: r.ratio >= 1 ? '전부' : '일부', owner: r.ownerName || '확인 안 됨', price: r.price ?? '확인 안 됨', priceYear: r.priceYear || '-', money: r.price == null ? '확인 안 됨' : Math.round(r.taken * r.price) })),
+    items: result.items.map((i) => { const k = project.checks[i.id] || {}; return { group: i.group, name: i.name, status: statusLabel(i), raw: i.status, reason: formal(i.reason), area: i.overlap ? r1(i.overlap) : '-', parcels: i.found.map((f) => f.label.split(' ').slice(-2).join(' ')).join(', ') || '-', todo: i.status === 'none' && i.kind === 'reg' ? '-' : formal(i.todo), agency: i.agency, law: i.law, done: k.done ? '확인함' : '', memo: k.memo || '', source: i.source || (i.kind === 'permit' ? `인허가 기준 (${CHECKED_ON} 확인)` : i.auto ? '브이월드 토지 정보' : '자동 조회 없음') }; }),
+    uses: result.rows.flatMap((r) => (r.uses || []).map((u) => ({ label: r.label, name: u.name, rel: relLabel[u.rel], date: u.date || '-' }))),
+    total: t, siteMemo: project.siteMemo || '',
+    notices: [
+      ...(demo ? ['이 조서는 예시 자료로 만들었어요. 실제 업무에 쓰지 마세요.'] : []),
+      ...(failed.length ? [`${failed.length}필지는 일부 자료를 받지 못했어요. '확인 안 됨'으로 적힌 칸을 따로 확인하세요.`] : []),
+      '사전검토용 자료예요. 인허가 대상 여부와 편입면적은 관계기관 협의와 측량으로 확정하세요.',
+      '참고금액은 편입면적에 개별공시지가를 곱한 값이에요. 보상금액이 아니에요.',
+      '면적은 토지대장 면적에 도형이 겹치는 비율을 곱했어요. 측량 성과와 다를 수 있어요.',
+    ].map(formal),
+    file: `${project.name.replace(/[^가-힣a-zA-Z0-9_-]+/g, '_').slice(0, 50)}_입지검토${demo ? '_예시' : ''}`, app: `${APP.name} ${APP.version}`,
+  };
+}

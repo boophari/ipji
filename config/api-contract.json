@@ -1,0 +1,48 @@
+{
+  "설명": "앱이 부를 수 있는 외부 조회 목록. PC 서버(Python)와 휴대폰 앱(Dart)이 이 파일을 함께 읽습니다. 조회를 추가할 때 여기 한 곳만 고치세요.",
+  "version": 1,
+  "host": "api.vworld.kr",
+  "ops": {
+    "search": {
+      "path": "/req/search",
+      "fixed": {"service": "search", "request": "search", "version": "2.0", "format": "json", "crs": "EPSG:4326", "type": "ADDRESS", "category": "PARCEL", "size": "20", "page": "1"},
+      "params": {"query": "^[^\\r\\n<>]{2,100}$"}
+    },
+    "parcelsInBox": {
+      "path": "/req/data",
+      "fixed": {"service": "data", "request": "GetFeature", "version": "2.0", "format": "json", "crs": "EPSG:4326", "data": "LP_PA_CBND_BUBUN", "geometry": "true", "attribute": "true", "size": "1000"},
+      "params": {"geomFilter": "^BOX\\(1[23][0-9]\\.[0-9]{1,8},3[3-9]\\.[0-9]{1,8},1[23][0-9]\\.[0-9]{1,8},3[3-9]\\.[0-9]{1,8}\\)$", "page": "^[1-5]$"}
+    },
+    "parcelByPnu": {
+      "path": "/req/data",
+      "fixed": {"service": "data", "request": "GetFeature", "version": "2.0", "format": "json", "crs": "EPSG:4326", "data": "LP_PA_CBND_BUBUN", "geometry": "true", "attribute": "true", "size": "10", "page": "1"},
+      "params": {"attrFilter": "^pnu:=:[0-9]{19}$"}
+    },
+    "layer": {
+      "path": "/req/data",
+      "fixed": {"service": "data", "request": "GetFeature", "version": "2.0", "format": "json", "crs": "EPSG:4326", "geometry": "true", "attribute": "true", "size": "1000"},
+      "params": {"data": "^LT_C_[A-Z0-9_]{3,24}$", "geomFilter": "^BOX\\(1[23][0-9]\\.[0-9]{1,8},3[3-9]\\.[0-9]{1,8},1[23][0-9]\\.[0-9]{1,8},3[3-9]\\.[0-9]{1,8}\\)$", "page": "^[1-5]$"}
+    },
+    "landuse": {
+      "path": "/ned/data/getLandUseAttr",
+      "fixed": {"format": "json", "numOfRows": "1000", "pageNo": "1"},
+      "params": {"pnu": "^[0-9]{19}$"}
+    },
+    "ledger": {
+      "path": "/ned/data/ladfrlList",
+      "fixed": {"format": "json", "numOfRows": "10", "pageNo": "1"},
+      "params": {"pnu": "^[0-9]{19}$"}
+    },
+    "price": {
+      "path": "/ned/data/getIndvdLandPriceAttr",
+      "fixed": {"format": "json", "numOfRows": "100", "pageNo": "1"},
+      "params": {"pnu": "^[0-9]{19}$"}
+    },
+    "tile": {
+      "path": "/req/wmts/1.0.0/{key}/{layer}/{z}/{y}/{x}.{ext}",
+      "image": true,
+      "fixed": {},
+      "params": {"layer": "^(Base|Satellite)$", "z": "^([6-9]|1[0-9])$", "x": "^[0-9]{1,6}$", "y": "^[0-9]{1,6}$", "ext": "^(png|jpeg)$"}
+    }
+  }
+}

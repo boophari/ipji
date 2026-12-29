@@ -1,0 +1,95 @@
+/* 검토 결과 */
+import { tile, skeleton, esc, m2, num, icon, actions, sheet, toast } from '../dom.js';
+import { S, subscribe, setCondition, setCheck, setImport, loadSelected, missingShapes } from '../../core/session.js';
+import { WORKS, PROJECT_TYPES } from '../../config/app.config.js';
+import { GROUP_LOOK } from '../../config/regulations.config.js';
+import { CHECKED_ON } from '../../config/permits.config.js';
+import { STATUS } from '../../core/analysis.js';
+import { statusLabel } from '../../report/model.js';
+import { parseGeometry } from '../../data/parsers.js';
+import { mapGeom, toTM } from '../../core/projection.js';
+import { hasKey } from '../../data/source.vworld.js';
+
+const GROUPS = [
+  ['검토해야 해요', (i) => i.status === 'hit', ''],
+  ['경계가 맞닿아 있어요', (i) => i.status === 'touch', '설계나 측량에 따라 해당될 수 있어요.'],
+  ['정보가 더 필요해요', (i) => i.status === 'ask', '사업 내용을 채우면 판단할 수 있어요.'],
+  ['자료를 받지 못했어요', (i) => i.status === 'fail', '문제가 없다는 뜻이 아니에요. 다시 조회해주세요.'],
+  ['직접 확인해주세요', (i) => i.status === 'manual', '자동으로 조회할 수 없는 항목이에요.'],
+  ['지정되거나 해당되는 것이 없어요', (i) => i.status === 'none', ''],
+];
+let openNone = false;
+
+export function reviewTab(root, tab, go) {
+  let raf = 0;
+  /* 하나씩 확인할 차례: 해당 항목 먼저, 그다음 직접 확인할 항목 */
+  const left = (skip = new Set()) => ['hit', 'manual'].flatMap((s) => S.result.items.filter((i) => i.status === s)).filter((i) => !S.project.checks[i.id]?.done && !skip.has(i.id));
+  const draw = () => {
+    const p = S.project, r = S.result, c = p.conditions;
+    if (!p.selected.length) { root.innerHTML = '<div class="inner"><div class="lead"><h1>먼저 땅을 골라주세요</h1><p>지도에서 필지를 고르면 규제를 확인해드려요.</p></div><button class="btn" data-act="map">땅 고르러 가기</button></div>'; return; }
+    if (S.loading) { root.innerHTML = `<div class="inner">${skeleton('규제와 토지 정보를 확인하고 있어요')}</div>`; return; }
+    if (!r.rows.length) { root.innerHTML = `<div class="inner"><div class="lead"><h1>필지를 불러오지 못했어요</h1><p>${esc(hasKey() || p.mode === 'demo' ? S.problems[0] || '' : '브이월드를 연결하면 다시 볼 수 있어요.')}</p></div><button class="btn" data-act="${hasKey() ? 'retry' : 'connect'}">${hasKey() ? '다시 불러오기' : '연결하러 가기'}</button></div>`; return; }
+    const hit = r.items.filter((i) => i.status === 'hit'), done = hit.filter((i) => p.checks[i.id]?.done).length, miss = missingShapes().length, works = c.works.map((w) => WORKS.find((x) => x.id === w).name);
+    const row = (i) => `<button class="row ${p.checks[i.id]?.done ? 'done' : ''}" data-act="open" data-id="${i.id}">${tile(...GROUP_LOOK[i.group])}<span class="grow"><b>${esc(i.name)}</b><span class="small">${esc(i.overlap ? i.reason.replace(/, 도면에서 겹침$/, '') : i.reason).replace(/㎡/g, '\u2060㎡')}${i.overlap ? ` · 겹침 약 ${m2(i.overlap)}` : ''}</span></span><span class="tag ${p.checks[i.id]?.done ? 'gray' : STATUS[i.status].tone}">${p.checks[i.id]?.done ? '확인함' : statusLabel(i)}</span></button>`;
+    const cta = left().length ? `<button class="btn" data-act="walk">${done ? '이어서' : '하나씩'} 확인하기</button>` : '<button class="btn" data-act="report">다 확인했어요, 조서 만들기</button>';
+    root.innerHTML = `<div class="inner two"><div class="side"><div class="hero"><h1>${hit.length ? `검토할 것이 <em>${hit.length}건</em> 있어요` : '자동으로 찾은 해당 항목이 없어요'}</h1><p class="sub" style="margin-top:6px">${num(r.total.count)}필지, ${m2(r.total.taken)}를 확인했어요.</p>${hit.length ? `<div class="progress" role="img" aria-label="${hit.length}건 중 ${done}건 확인"><i style="width:${done / hit.length * 100}%"></i></div><p class="small" style="margin-top:8px">${done}건 확인했어요</p>` : ''}</div>
+      ${miss ? `<div class="note bad" style="margin-bottom:16px"><b>${miss}필지가 빠진 결과예요</b>${esc(S.problems[0] || '')}<br><button data-act="retry">다시 불러오기</button></div>` : ''}
+      <button class="card row" style="margin:0;width:100%;padding:20px 22px" data-act="cond">${tile('stamp')}<span class="grow"><b>${works.length ? '사업 내용' : '어떤 공사를 하는지 알려주세요'}</b><span class="small">${works.length ? esc([works.join(', '), c.dig !== '' ? `굴착 ${c.dig}m` : '', c.siteArea ? `사업면적 ${m2(c.siteArea)}` : ''].filter(Boolean).join(' · ')) : '인허가 대상인지 판단할 때 필요해요'}</span></span>${icon('next')}</button><div class="only-pc" style="margin-top:12px">${cta}</div></div><div>
+      ${GROUPS.map(([t, f, note], gi) => { const list = r.items.filter(f); if (!list.length) return ''; const last = gi === GROUPS.length - 1, open = !last || openNone; return `<section class="sec"><header><h2>${t} <span style="color:var(--ink-3)">${list.length}</span></h2>${last ? `<button class="btn mini soft" data-act="none" aria-expanded="${open}">${open ? '접기' : '펼치기'}</button>` : list[0].status === 'fail' ? '<button class="btn mini soft" data-act="retry">다시 조회</button>' : ''}</header>${note ? `<p class="small">${note}</p>` : ''}${open ? `<div>${list.map(row).join('')}</div>` : ''}</section>`; }).join('')}
+      ${r.other.length ? `<section class="sec"><header><h2>그 밖에 지정된 것 <span style="color:var(--ink-3)">${r.other.length}</span></h2></header><p class="small">검토 목록에는 없지만 토지이용계획에 적혀 있어요.</p><div class="rows">${r.other.map((o) => `<div class="row"><span class="grow"><b>${esc(o.name)}</b></span><span class="small end">${o.parcels.length}필지</span></div>`).join('')}</div></section>` : ''}
+      <section class="sec"><header><h2>사업 준비 체크리스트</h2></header><div>${PROJECT_TYPES.find((t) => t.id === p.type).checklist.map((t, i) => { const id = `t_${p.type}_${i}`; return `<label class="switch"><input type="checkbox" data-task="${id}" ${p.checks[id]?.done ? 'checked' : ''}><span>${t}</span></label>`; }).join('')}</div></section>
+      <p class="small" style="margin-top:32px">사전검토 결과예요. 인허가 대상인지는 담당 기관이 최종 판단해요. 면적 기준은 ${CHECKED_ON}에 확인했어요.</p>
+      </div><div class="foot only-m">${cta}</div></div>`;
+  };
+  /* 사업 내용: 한 번에 하나씩 묻습니다 */
+  const cond = () => {
+    const c = structuredClone(S.project.conditions); let step = 0;
+    const digs = () => ['build', 'cut', 'dig'].some((w) => c.works.includes(w)), list = () => ['works', ...(digs() ? ['dig'] : []), 'size'];
+    const unit = (k, u, h, t) => `<label class="field"><span>${t}</span><span class="unit"><input class="input" type="number" inputmode="decimal" min="0" step="any" data-k="${k}" value="${esc(c[k])}" placeholder="${h}"><i>${u}</i></span></label>`;
+    const Q = {
+      works: () => ['어떤 공사를 하나요?', '해당하는 것을 모두 골라주세요.', `<div class="stack" style="gap:8px">${WORKS.map((w) => `<button class="pick" style="padding:15px 18px;border-radius:16px" role="checkbox" aria-checked="${c.works.includes(w.id)}" data-w="${w.id}"><b style="font-size:16px">${w.name}</b></button>`).join('')}</div>`],
+      dig: () => ['땅을 얼마나 깊이 파나요?', '가장 깊은 곳을 적어주세요. 아직 모르면 비워두세요.', unit('dig', 'm', '예: 3', '굴착 깊이')],
+      size: () => ['규모를 알려주세요', '비워두어도 괜찮아요.', unit('floorArea', '㎡', '조서에만 들어가요', '계획 연면적') + unit('siteArea', '㎡', `비우면 ${m2(S.result.total.taken)}로 계산`, '사업 면적') + `<label class="field"><span>메모</span><textarea class="input" data-k="memo" maxlength="2000">${esc(c.memo)}</textarea></label>`],
+    };
+    sheet({ title: '사업 내용', body: '<div data-q></div>', foot: '<div class="pair" data-f></div>', setup: (el, close) => {
+      const q = el.querySelector('[data-q]');
+      const show = () => { const [t, d, h] = Q[list()[step]](), last = step === list().length - 1; el.querySelector('h2').textContent = t; q.innerHTML = `<div class="stack" style="gap:20px"><p class="sub">${d}</p>${h}</div>`; q.parentNode.scrollTop = 0; el.querySelector('[data-f]').innerHTML = `<button class="btn soft" data-prev>${step ? '이전' : '닫기'}</button><button class="btn" data-next>${last ? '저장하기' : '다음'}</button>`; };
+      const read = () => { for (const i of el.querySelectorAll('[data-k]')) { if (i.type === 'number' && (i.validity.badInput || Number(i.value) < 0)) { toast('숫자를 다시 확인해주세요.'); return false; } c[i.dataset.k] = i.value.trim(); } return true; };
+      el.addEventListener('click', (e) => {
+        const w = e.target.closest('[data-w]');
+        if (w) { const on = w.getAttribute('aria-checked') !== 'true'; w.setAttribute('aria-checked', on); c.works = on ? [...c.works, w.dataset.w] : c.works.filter((x) => x !== w.dataset.w); }
+        else if (e.target.closest('[data-prev]')) { if (!step) close(); else if (read()) { step--; show(); } }
+        else if (e.target.closest('[data-next]') && read()) { if (step < list().length - 1) { step++; show(); } else { if (!digs()) c.dig = ''; setCondition(c); close(); toast('다시 계산했어요.'); } }
+      });
+      show();
+    } });
+  };
+  const walk = (skip = new Set()) => { const next = left(skip)[0]; if (next) detail(next.id, skip); else toast(left().length ? '미룬 항목은 나중에 확인해주세요.' : '모두 확인했어요.'); };
+  /* skip이 있으면 '하나씩 확인하기'로 연 것입니다 */
+  const detail = (id, skip = null) => {
+    const i = S.result.items.find((x) => x.id === id), k = S.project.checks[id] || {}, im = S.project.imports[id];
+    const failed = S.layers.get(id)?.ok === false;
+    sheet({ title: i.name, body: `<div><span class="tag ${STATUS[i.status].tone}">${statusLabel(i)}</span>${skip ? ` <span class="tag gray">${left(skip).length}개 남았어요</span>` : ''}<p style="margin-top:12px">${esc(i.reason)}</p></div>
+      ${i.status === 'none' && i.kind === 'reg' ? '' : `<div class="note gray"><b>${i.status === 'none' ? '참고하세요' : '이렇게 하세요'}</b>${esc(i.todo)}</div>`}
+      <dl class="kv" style="margin:0"><div><dt>협의 기관</dt><dd>${esc(i.agency)}</dd></div><div><dt>근거 법령</dt><dd><a href="${encodeURI(i.lawUrl)}" target="_blank" rel="noopener">${esc(i.law)}</a></dd></div>${i.kind === 'reg' ? `<div><dt>더 확인하기</dt><dd><a href="${i.link[1]}" target="_blank" rel="noopener">${esc(i.link[0])}</a></dd></div>` : ''}${i.overlap ? `<div><dt>겹치는 면적</dt><dd>약 ${m2(i.overlap)} <span class="small">도면으로 잰 값</span></dd></div>` : failed && i.status === 'hit' ? '<div><dt>겹치는 면적</dt><dd class="small">도면을 불러오지 못했어요</dd></div>' : ''}</dl>
+      ${i.found.length ? `<div><span class="label">해당 필지</span><div class="rows">${i.found.map((f) => `<div class="row"><span class="grow"><b>${esc(f.label.split(' ').slice(-2).join(' '))}</b><span class="small">${esc(f.names.join(', '))}</span></span><span class="small end">${f.rel === 'touch' ? '맞닿음' : f.area ? m2(f.area) : ''}</span></div>`).join('')}</div></div>` : ''}
+      ${i.kind === 'reg' && (!i.auto || im) ? `<div class="field"><span>도면 자료로 확인하기</span>${im ? `<p class="small">${esc(im.source)} · ${esc(im.date)} · 도형 ${im.features.length}개</p><button class="btn soft" data-rm>넣은 자료 빼기</button>` : `<p class="small">기관에서 받은 GeoJSON 파일(경위도)을 넣으면 겹치는지 계산해요.</p><button class="btn soft" data-file>파일 넣기</button><input type="file" accept=".geojson,.json,application/json" hidden>`}</div>` : ''}
+      <label class="field"><span>메모</span><textarea class="input" id="memo" maxlength="1000" placeholder="협의 결과나 담당자 의견을 적어두세요">${esc(k.memo)}</textarea></label>`, foot: skip ? '<div class="pair"><button class="btn soft" data-later>나중에</button><button class="btn" data-done>확인했어요</button></div>' : `<button class="btn ${k.done ? 'soft' : ''}" data-done>${k.done ? '확인 취소하기' : '확인했어요'}</button>`, setup: (el, close) => {
+      const memo = el.querySelector('#memo'); memo.oninput = () => setCheck(id, { memo: memo.value });
+      el.querySelector('[data-done]').onclick = () => { setCheck(id, { done: !k.done }); close(); if (skip) walk(skip); };
+      el.querySelector('[data-later]')?.addEventListener('click', () => { close(); walk(new Set([...skip, id])); });
+      el.querySelector('[data-rm]')?.addEventListener('click', () => { setImport(id, null); close(); });
+      const f = el.querySelector('input[type=file]'); el.querySelector('[data-file]')?.addEventListener('click', () => f.click());
+      if (f) f.onchange = async () => { const file = f.files[0]; if (!file) return; try {
+        if (file.size > 5e6) throw new Error('5MB 이하 파일만 넣을 수 있어요.');
+        let j; try { j = JSON.parse(await file.text()); } catch { throw new Error('GeoJSON 파일이 아니에요.'); }
+        const fs = j.type === 'FeatureCollection' ? j.features : j.type === 'Feature' ? [j] : null; if (!fs?.length) throw new Error('도형이 없는 파일이에요.');
+        const features = fs.map((x) => mapGeom(parseGeometry(x.geometry), toTM)), d = new Date(); setImport(id, { features, source: file.name.slice(0, 60), date: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')} 넣음` }); close(); toast('자료를 넣고 다시 계산했어요.');
+      } catch (e) { toast(e.message); } };
+    } });
+  };
+  actions(root, { map: () => tab('map'), connect: () => go('settings'), retry: () => loadSelected(true), report: () => tab('report'), walk: () => walk(), cond, open: (d) => detail(d.id), none: () => { openNone = !openNone; draw(); } });
+  root.onchange = (e) => { const t = e.target.dataset.task; if (t) setCheck(t, { done: e.target.checked }); };
+  const un = subscribe((w) => { if (w !== 'map') { cancelAnimationFrame(raf); raf = requestAnimationFrame(draw); } }); draw();
+  return () => { un(); cancelAnimationFrame(raf); root.onchange = null; };
+}

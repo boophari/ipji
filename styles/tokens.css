@@ -1,0 +1,14 @@
+/* 색, 글자 크기, 간격. 앱의 분위기를 바꾸려면 이 파일만 고치세요. */
+:root {
+  color-scheme: light;
+  --brand: #1b64da; --brand-press: #1450b4; --brand-soft: #e8f1ff;
+  --ink: #191f28; --ink-2: #4e5968; --ink-3: #6b7684; --ink-4: #b0b8c1;
+  --bg: #ffffff; --bg-2: #f2f4f6; --page: #f2f4f6; --line: #e9ebee;
+  --warn: #d9480f; --warn-soft: #fff0e8; --mid: #946200; --mid-soft: #fff6dc;
+  --bad: #c92a2a; --bad-soft: #ffecec; --info: #6741d9; --info-soft: #f1ecff; --ok: #087f5b; --ok-soft: #e3f7ef;
+  --t1: 700 26px/1.35 var(--font); --t2: 700 20px/1.4 var(--font); --t3: 600 17px/1.45 var(--font);
+  --body: 400 16px/1.55 var(--font); --small: 400 14px/1.5 var(--font); --tiny: 400 13px/1.45 var(--font);
+  --font: Pretendard, "Apple SD Gothic Neo", "Noto Sans KR", "Noto Sans CJK KR", "Malgun Gothic", system-ui, sans-serif;
+  --r1: 12px; --r2: 16px; --r3: 24px;
+  --safe-b: env(safe-area-inset-bottom, 0px); --safe-t: env(safe-area-inset-top, 0px);
+}
