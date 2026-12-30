@@ -36,7 +36,7 @@ export function buildXlsx(m) {
     ['토지조서', { title: '토지조서', note, cols: [['연번', 7], ['소재지·지번', 38], ['지목', 10], ['용도지역', 18], ['대장면적(㎡)', 14], ['편입면적(㎡)', 14], ['잔여면적(㎡)', 14], ['편입', 8], ['소유구분', 14], ['개별공시지가(원/㎡)', 20], ['기준연도', 10], ['참고금액(원)', 18], ['필지번호(PNU)', 24]],
       rows: m.parcels.map((p, i) => [i + 1, p.label, p.jimok, p.zone, p.ledger, p.taken, p.left, p.part, p.owner, p.price, p.priceYear, p.money, p.pnu]),
       total: (a, b) => ['', `합계 ${m.parcels.length}필지`, '', '', { ...sum('E')(a, b), v: total('ledger') }, { ...sum('F')(a, b), v: total('taken') }, { ...sum('G')(a, b), v: total('left') }, '', '', '', '', { ...sum('L')(a, b), v: total('money') }, ''] }],
-    ['규제·인허가 검토', { title: '입지규제·인허가 검토', note, cols: [['구분', 16], ['항목', 26], ['결과', 12], ['판단 근거', 46], ['겹치는 면적(㎡)', 16], ['해당 필지', 30], ['할 일', 56], ['협의 기관', 28], ['근거 법령', 34], ['확인', 10], ['메모', 30], ['자료', 28]], rows: m.items.map((i) => [i.group, i.name, i.status, i.reason, i.area, i.parcels, i.todo, i.agency, i.law, i.done, i.memo, i.source]) }],
+    ['규제·인허가 검토', { title: '입지규제·인허가 검토', note, cols: [['구분', 16], ['항목', 26], ['결과', 12], ['판단 근거', 46], ['판단 과정', 46], ['겹치는 면적(㎡)', 16], ['해당 필지', 30], ['할 일', 56], ['협의 기관', 28], ['근거 법령', 34], ['확인 목록', 50], ['확인', 10], ['메모', 30], ['자료', 28]], rows: m.items.map((i) => [i.group, i.name, i.status, i.reason, i.trace, i.area, i.parcels, i.todo, i.agency, i.law, i.status === '해당 없음' ? '-' : i.tasks, i.done, i.memo, i.source]) }],
     ['필지별 지정 현황', { title: '필지별 토지이용계획', note, cols: [['소재지·지번', 38], ['지역·지구', 36], ['관계', 10], ['자료 갱신일', 16]], rows: m.uses.map((u) => [u.label, u.name, u.rel, u.date]) }],
     ['현장 메모', { title: '현장 메모', note, cols: [['내용', 110]], rows: [[m.siteMemo || '기재 사항 없음']], filter: false }],
   ];

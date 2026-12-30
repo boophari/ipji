@@ -24,7 +24,7 @@ export async function home(app, go) {
     install: openInstall, settings: () => go('settings'), new: () => go('new'), open: (d) => go(`p-${d.id}-map`),
     async demo() {
       let p = demo;
-      if (!p) { p = newProject({ mode: 'demo', name: '예시면 기초생활거점조성사업', selected: [47, 48, 38].map((n) => ({ pnu: '47999250211' + String(100 + n).padStart(4, '0') + String(n % 4).padStart(4, '0'), label: '예시리' })), conditions: { works: ['build', 'road'], dig: '', floorArea: '980', siteArea: '', memo: '' } }); await storage.put(p); }
+      if (!p) { p = newProject({ mode: 'demo', name: '예시면 기초생활거점조성사업', selected: [47, 48, 38].map((n) => ({ pnu: '47999250211' + String(100 + n).padStart(4, '0') + String(n % 4).padStart(4, '0'), label: '예시리' })), conditions: { works: ['build', 'road'], dig: '', floorArea: '980', siteArea: '', length: '', memo: '', law: 'rural', exec: 'local', facility: 'no' } }); await storage.put(p); }
       go(`p-${p.id}-map`);
     },
     more(d) {

@@ -1,6 +1,7 @@
 /* 사업 자료의 모양과 버전 올리기.
  * 모양을 바꿀 때는 SCHEMA를 1 올리고 UPGRADES에 한 단계를 추가해주세요. 예전에 저장한 사업도 그대로 열립니다. */
 import { fromTM } from '../core/projection.js';
+import { LAWS, EXECUTORS, FACILITY } from '../config/laws.config.js';
 import { PROJECT_TYPES, REGIONS, PHASES, WORKS } from '../config/app.config.js';
 
 export const SCHEMA = 3;
@@ -9,7 +10,7 @@ const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 
 export const newProject = (o = {}) => ({
   schema: SCHEMA, id: uid(), mode: 'live', name: '', type: PROJECT_TYPES[0].id, region: REGIONS[0].id, phase: PHASES[0],
   createdAt: Date.now(), updatedAt: Date.now(), selected: [], boundary: null, view: null,
-  conditions: { works: [], dig: '', floorArea: '', siteArea: '', memo: '' },
+  conditions: { works: [], dig: '', floorArea: '', siteArea: '', length: '', memo: '', law: '', exec: '', facility: '' },
   checks: {}, imports: {}, siteMemo: '', summary: null, ...o,
 });
 
@@ -32,6 +33,7 @@ export function upgrade(p) {
   const base = newProject(), ids = new Set(WORKS.map((w) => w.id));
   const out = { ...base, ...p, conditions: { ...base.conditions, ...p.conditions } };
   out.conditions.works = (Array.isArray(out.conditions.works) ? out.conditions.works : []).filter((w) => ids.has(w));
+  for (const [k, list] of [['law', LAWS], ['exec', EXECUTORS], ['facility', FACILITY]]) if (!list.some((x) => x.id === out.conditions[k])) out.conditions[k] = '';
   out.selected = (Array.isArray(out.selected) ? out.selected : []).filter((s) => /^\d{19}$/.test(s?.pnu)).map((s) => ({ pnu: s.pnu, label: String(s.label || s.pnu) }));
   if (!PROJECT_TYPES.some((t) => t.id === out.type)) out.type = base.type;
   if (!REGIONS.some((t) => t.id === out.region)) out.region = base.region;

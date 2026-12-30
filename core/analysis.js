@@ -82,7 +82,14 @@ export function analyze({ parcels, info, layers, boundary, conditions }) {
   for (const r of rows) { if (!r.zones.length) zoneMissing++; for (const z of r.zones) zones[z] = (zones[z] || 0) + r.taken; }
   const hit = new Set(regs.filter((r) => r.status === 'hit').map((r) => r.id));
   const dig = conditions.dig === '' || conditions.dig == null ? null : Number(conditions.dig);
-  const ctx = { area: siteArea, zones: zoneMissing ? {} : zones, works: new Set(conditions.works), dig, has: (id) => hit.has(id) };
+  const known = (v) => (v && v !== 'unknown' ? v : ''), scale = taken ? siteArea / taken : 1, regOf = (id) => regs.find((r) => r.id === id);
+  const ctx = {
+    area: siteArea, length: Number(conditions.length) || 0, works: new Set(conditions.works), dig, has: (id) => hit.has(id), nameOf: (id) => regOf(id)?.name || id,
+    law: known(conditions.law), exec: known(conditions.exec), facility: known(conditions.facility),
+    zones: zoneMissing ? {} : Object.fromEntries(Object.entries(zones).map(([z, a]) => [z, a * scale])),
+    forest: rows.filter((r) => r.jimok === '임야').reduce((s, r) => s + r.taken, 0) * scale,
+    areaOf: (id) => { const r = regOf(id), on = new Set(r.found.filter((f) => f.rel === 'hit').map((f) => f.pnu)); return (r.overlap ?? rows.filter((x) => on.has(x.pnu)).reduce((s, x) => s + x.taken, 0)) * scale; },
+  };
   const permits = PERMITS.map((p) => ({ ...p, kind: 'permit', found: [], overlap: null, ...p.check(ctx) }));
   /* 규제 목록에 없는 지정도 숨기지 않고 따로 모읍니다 */
   const other = new Map();
