@@ -1,6 +1,6 @@
 {
-  "name": "지역개발",
-  "short_name": "지역개발",
+  "name": "농촌계획 도우미(경북)",
+  "short_name": "농촌계획 도우미(경북)",
   "lang": "ko",
   "id": "./",
   "start_url": "./",
@@ -10,19 +10,19 @@
   "theme_color": "#f2f4f6",
   "icons": [
     {
-      "src": "icons/192.png",
+      "src": "icons/app-192.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "icons/512.png",
+      "src": "icons/app-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "icons/mask.png",
+      "src": "icons/app-mask.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
