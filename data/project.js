@@ -10,7 +10,7 @@ const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 
 export const newProject = (o = {}) => ({
   schema: SCHEMA, id: uid(), mode: 'live', name: '', type: PROJECT_TYPES[0].id, region: REGIONS[0].id, phase: PHASES[0],
   createdAt: Date.now(), updatedAt: Date.now(), selected: [], boundary: null, view: null,
-  conditions: { works: [], dig: '', floorArea: '', siteArea: '', length: '', memo: '', law: '', exec: '', facility: '' },
+  conditions: { works: [], dig: '', floorArea: '', siteArea: '', length: '', memo: '', law: '', exec: '', facility: '', buildArea: '', floors: '', use: '' },
   checks: {}, imports: {}, siteMemo: '', summary: null, ...o,
 });
 

@@ -6,6 +6,8 @@ import { S, subscribe, setCondition, setCheck, setImport, loadSelected, missingS
 import { WORKS, PROJECT_TYPES } from '../../config/app.config.js';
 import { GROUP_LOOK } from '../../config/regulations.config.js';
 import { CHECKED_ON } from '../../config/permits.config.js';
+import { building } from '../../core/building.js';
+import { BUILDING_NOTE } from '../../config/building.config.js';
 import { STATUS } from '../../core/analysis.js';
 import { statusLabel } from '../../report/model.js';
 import { parseGeometry } from '../../data/parsers.js';
@@ -34,8 +36,13 @@ export function reviewTab(root, tab, go) {
     const hit = r.items.filter((i) => i.status === 'hit'), done = hit.filter((i) => p.checks[i.id]?.done).length, miss = missingShapes().length, works = c.works.map((w) => WORKS.find((x) => x.id === w).name);
     const row = (i) => `<button class="row ${p.checks[i.id]?.done ? 'done' : ''}" data-act="open" data-id="${i.id}">${tile(...GROUP_LOOK[i.group])}<span class="grow"><b>${esc(i.name)}</b><span class="small">${esc(i.overlap ? i.reason.replace(/, 도면에서 겹침$/, '') : i.reason).replace(/㎡/g, '\u2060㎡')}${i.overlap ? ` · 겹침 약 ${m2(i.overlap)}` : ''}</span></span><span class="tag ${p.checks[i.id]?.done ? 'gray' : STATUS[i.status].tone}">${p.checks[i.id]?.done ? '확인함' : statusLabel(i)}</span></button>`;
     const cta = left().length ? `<button class="btn" data-act="walk">${done ? '이어서' : '하나씩'} 확인하기</button>` : '<button class="btn" data-act="report">확인 완료, 조서 만들기</button>';
+    const g = building(r, c), pct = (v) => num(v, 1) + '%', regs = r.items.filter((i) => i.kind === 'reg'), on = regs.filter((i) => i.status === 'hit'), bad = regs.filter((i) => i.status === 'fail').length;
+    const zoneCard = `<section class="card top"><h3>입지규제</h3><div class="zones">${g.zones.map((z) => `<div><b>${esc(z.zone)}</b><span class="num">${m2(z.area)}</span></div>`).join('') || '<div><b>용도지역 확인 안 됨</b></div>'}</div>${r.zoneMissing && g.zones.length ? `<p class="small">${r.zoneMissing}필지는 용도지역을 확인하지 못했습니다.</p>` : ''}<div class="tags">${on.map((i) => `<button class="tag warn" data-act="open" data-id="${i.id}">${esc(i.name)}</button>`).join('') || (bad ? '' : '<span class="tag ok">자동 조회에서 해당하는 규제 없음</span>')}${bad ? `<span class="tag bad">조회 실패 ${bad}건</span>` : ''}</div></section>`;
+    const fact = (t, big, sub, over) => `<div><span>${t}</span><strong class="num">${big}</strong>${sub ? `<em class="small num ${over ? 'over' : ''}">${sub}</em>` : ''}</div>`, plan = (v, over) => v == null ? '계획 입력 안 함' : `계획 ${pct(v)}${over == null ? '' : over ? ' · 상한 초과' : ' · 상한 이내'}`;
+    const buildCard = `<section class="card top"><header><h3>건축개요</h3><button class="btn mini soft" data-act="building">${g.build || g.floor ? '수정' : '계획 입력'}</button></header>${g.use || g.floors ? `<p class="small">${esc([g.use, g.floors ? `지상 ${num(g.floors)}층` : ''].filter(Boolean).join(' · '))}</p>` : ''}<div class="facts">${fact(g.mixed ? '건폐율 상한 (면적 평균)' : '건폐율 상한', g.ok ? pct(g.bcr) : '확인 안 됨', plan(g.planBcr, g.overBcr), g.overBcr)}${fact(g.mixed ? '용적률 상한 (면적 평균)' : '용적률 상한', g.ok ? pct(g.far) : '확인 안 됨', plan(g.planFar, g.overFar), g.overFar)}${fact('최대 건축면적', g.ok ? m2(g.maxBuild) : '확인 안 됨', g.build ? `계획 ${m2(g.build)}` : '')}${fact('최대 연면적', g.ok ? m2(g.maxFloor) : '확인 안 됨', g.floor ? `계획 ${m2(g.floor)}` : '')}</div><p class="small">${BUILDING_NOTE}</p></section>`;
     root.innerHTML = `<div class="inner two"><div class="side"><div class="hero"><h1>${hit.length ? `검토할 항목이 <em>${hit.length}건</em> 있습니다` : '자동으로 찾은 해당 항목이 없습니다'}</h1><p class="sub" style="margin-top:6px">${num(r.total.count)}필지, ${m2(r.total.taken)}를 확인했습니다.</p>${hit.length ? `<div class="progress" role="img" aria-label="${hit.length}건 중 ${done}건 확인"><i style="width:${done / hit.length * 100}%"></i></div><p class="small" style="margin-top:8px">${done}건 확인했습니다</p>` : ''}</div>
       ${miss ? `<div class="note bad" style="margin-bottom:16px"><b>${miss}필지가 빠진 결과입니다</b>${esc(S.problems[0] || '')}<br><button data-act="retry">다시 불러오기</button></div>` : ''}
+      ${zoneCard}${buildCard}
       <button class="card row" style="margin:0;width:100%;padding:20px 22px" data-act="cond">${tile('stamp')}<span class="grow"><b>${works.length && c.law ? '사업 내용' : c.law ? '공사 종류를 입력해주세요' : '근거 법령을 선택해주세요'}</b><span class="small">${works.length || c.law ? esc([nameOf(LAWS, c.law), works.join(', '), c.dig !== '' ? `굴착 ${c.dig}m` : '', c.siteArea ? `사업면적 ${m2(c.siteArea)}` : ''].filter(Boolean).join(' · ')) : '인허가 대상인지 판단할 때 필요합니다'}</span></span>${icon('next')}</button><div class="only-pc" style="margin-top:12px">${cta}</div></div><div>
       ${GROUPS.map(([t, f, note], gi) => { const list = r.items.filter(f); if (!list.length) return ''; const last = gi === GROUPS.length - 1, open = !last || openNone; return `<section class="sec"><header><h2>${t} <span style="color:var(--ink-3)">${list.length}</span></h2>${last ? `<button class="btn mini soft" data-act="none" aria-expanded="${open}">${open ? '접기' : '펼치기'}</button>` : list[0].status === 'fail' ? '<button class="btn mini soft" data-act="retry">다시 조회</button>' : ''}</header>${note ? `<p class="small">${note}</p>` : ''}${open ? `<div>${list.map(row).join('')}</div>` : ''}</section>`; }).join('')}
       ${r.other.length ? `<section class="sec"><header><h2>그 밖에 지정된 것 <span style="color:var(--ink-3)">${r.other.length}</span></h2></header><p class="small">검토 목록에는 없지만 토지이용계획에 적혀 있습니다.</p><div class="rows">${r.other.map((o) => `<div class="row"><span class="grow"><b>${esc(o.name)}</b></span><span class="small end">${o.parcels.length}필지</span></div>`).join('')}</div></section>` : ''}
@@ -44,16 +51,19 @@ export function reviewTab(root, tab, go) {
       </div><div class="foot only-m">${cta}</div></div>`;
   };
   /* 사업 내용: 한 번에 하나씩 묻습니다 */
-  const cond = () => {
-    const c = structuredClone(S.project.conditions); let step = 0;
-    const digs = () => ['build', 'cut', 'dig'].some((w) => c.works.includes(w)), list = () => ['law', 'way', 'works', ...(digs() ? ['dig'] : []), 'size'];
+  const cond = (from) => {
+    const c = structuredClone(S.project.conditions);
+    const digs = () => ['build', 'cut', 'dig'].some((w) => c.works.includes(w)), list = () => ['law', 'way', 'works', ...(c.works.includes('build') ? ['build'] : []), ...(digs() ? ['dig'] : []), 'size'];
+    if (from === 'build' && !c.works.includes('build')) c.works = [...c.works, 'build'];
+    let step = Math.max(0, list().indexOf(from));
     const unit = (k, u, h, t) => `<label class="field"><span>${t}</span><span class="unit"><input class="input" type="number" inputmode="decimal" min="0" step="any" data-k="${k}" value="${esc(c[k])}" placeholder="${h}"><i>${u}</i></span></label>`;
     const Q = {
       law: () => ['근거 법령을 선택해주세요', '', basisLaw(c)],
       way: () => ['시행 방식을 선택해주세요', '', basisWay(c)],
       works: () => ['공사 종류를 선택해주세요', '해당하는 항목을 모두 선택해주세요.', `<div class="stack" style="gap:8px">${WORKS.map((w) => `<button class="pick" style="padding:15px 18px;border-radius:16px" role="checkbox" aria-checked="${c.works.includes(w.id)}" data-w="${w.id}"><b style="font-size:16px">${w.name}</b></button>`).join('')}</div>`],
+      build: () => ['건축 계획을 입력해주세요', '정해진 것만 입력해주세요. 건폐율과 용적률을 상한과 비교합니다.', `<label class="field"><span>주용도</span><input class="input" type="text" data-k="use" maxlength="40" value="${esc(c.use)}" placeholder="예: 문화·복지시설"></label>` + unit('buildArea', '㎡', '예: 600', '건축면적') + unit('floorArea', '㎡', '예: 1200', '연면적') + unit('floors', '층', '예: 2', '지상 층수')],
       dig: () => ['굴착 깊이를 입력해주세요', '가장 깊은 곳을 기준으로 입력해주세요. 정해지지 않았으면 비워두셔도 됩니다.', unit('dig', 'm', '예: 3', '굴착 깊이')],
-      size: () => ['사업 규모를 입력해주세요', '비워두셔도 됩니다.', unit('floorArea', '㎡', '조서에만 들어갑니다', '계획 연면적') + unit('siteArea', '㎡', `비우면 ${m2(S.result.total.taken)}로 계산`, '사업 면적') + unit('length', 'km', '도로처럼 길게 이어지는 사업만', '사업 길이') + `<label class="field"><span>메모</span><textarea class="input" data-k="memo" maxlength="2000">${esc(c.memo)}</textarea></label>`],
+      size: () => ['사업 규모를 입력해주세요', '비워두셔도 됩니다.', unit('siteArea', '㎡', `비우면 ${m2(S.result.total.taken)}로 계산`, '사업 면적') + unit('length', 'km', '도로처럼 길게 이어지는 사업만', '사업 길이') + `<label class="field"><span>메모</span><textarea class="input" data-k="memo" maxlength="2000">${esc(c.memo)}</textarea></label>`],
     };
     sheet({ title: '사업 내용', body: '<div data-q></div>', foot: '<div class="pair" data-f></div>', setup: (el, close) => {
       const q = el.querySelector('[data-q]');
@@ -98,7 +108,7 @@ export function reviewTab(root, tab, go) {
       } catch (e) { toast(e.message); } };
     } });
   };
-  actions(root, { map: () => tab('map'), connect: () => go('settings'), retry: () => loadSelected(true), report: () => tab('report'), walk: () => walk(), cond, open: (d) => detail(d.id), none: () => { openNone = !openNone; draw(); } });
+  actions(root, { map: () => tab('map'), connect: () => go('settings'), retry: () => loadSelected(true), report: () => tab('report'), walk: () => walk(), cond: () => cond(), building: () => cond('build'), open: (d) => detail(d.id), none: () => { openNone = !openNone; draw(); } });
   root.onchange = (e) => { const t = e.target.dataset.task; if (t) setCheck(t, { done: e.target.checked }); };
   const un = subscribe((w) => { if (w !== 'map') { cancelAnimationFrame(raf); raf = requestAnimationFrame(draw); } }); draw();
   return () => { un(); cancelAnimationFrame(raf); root.onchange = null; };

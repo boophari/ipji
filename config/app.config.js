@@ -1,7 +1,7 @@
 /* 앱 전체 설정. 팀이나 지역이 늘어나면 이 파일만 고치면 됩니다. */
 export const APP = {
   name: '지역개발',
-  version: '0.5.0',
+  version: '0.6.0',
   origin: 'http://localhost:8000',
 };
 
