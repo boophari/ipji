@@ -2,29 +2,32 @@
  * 모양을 바꿀 때는 SCHEMA를 1 올리고 UPGRADES에 한 단계를 추가해주세요. 예전에 저장한 사업도 그대로 열립니다. */
 import { fromTM } from '../core/projection.js';
 import { LAWS, EXECUTORS, FACILITY } from '../config/laws.config.js';
+import { BUILDING_USES } from '../config/building.config.js';
 import { PROJECT_TYPES, REGIONS, PHASES, WORKS } from '../config/app.config.js';
 
-export const SCHEMA = 3;
+export const SCHEMA = 4;
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 
 export const newProject = (o = {}) => ({
   schema: SCHEMA, id: uid(), mode: 'live', name: '', type: PROJECT_TYPES[0].id, region: REGIONS[0].id, phase: PHASES[0],
   createdAt: Date.now(), updatedAt: Date.now(), selected: [], boundary: null, view: null,
-  conditions: { works: [], dig: '', floorArea: '', siteArea: '', length: '', memo: '', law: '', exec: '', facility: '', buildArea: '', floors: '', use: '' },
+  conditions: { works: [], floorArea: '', siteArea: '', length: '', memo: '', laws: [], exec: '', facility: '', buildArea: '', floors: '', uses: [], use: '' },
   checks: {}, imports: {}, siteMemo: '', summary: null, ...o,
 });
 
 const UPGRADES = {
-  /* v0.2 → 3 */
+  /* v0.2 → 지금 모양 */
   2: (p) => {
     const old = ['shape', 'cut', 'build', 'road', 'river', 'sewage', 'dig', 'reuse'];
     return newProject({
       name: p.name || '이름 없는 사업', type: (PROJECT_TYPES.find((t) => t.name === p.type) || PROJECT_TYPES[0]).id, region: (REGIONS.find((r) => r.name === p.region) || REGIONS[0]).id, phase: p.phase || PHASES[0],
       selected: (p.selected || []).filter((x) => /^\d{19}$/.test(x)).map((pnu) => ({ pnu, label: pnu })),
       boundary: p.boundary?.[0]?.[0] ? p.boundary[0][0].map(fromTM) : null, view: Array.isArray(p.liveView) ? p.liveView : null,
-      conditions: { works: (p.works || []).map((i) => old[i]).filter(Boolean), dig: '', floorArea: p.floorArea || '', siteArea: '', memo: p.conditions || '' }, siteMemo: p.objectNotes || '',
+      conditions: { works: (p.works || []).map((i) => old[i]).filter(Boolean), floorArea: p.floorArea || '', siteArea: '', memo: p.conditions || '' }, siteMemo: p.objectNotes || '',
     });
   },
+  /* 3 → 4: 근거 법령을 여러 개 고를 수 있게 바꾸고 굴착 깊이 입력을 없앰. 10m 이상이던 사업은 '굴착' 공사로 남깁니다 */
+  3: (p) => { const { law, dig, ...c } = p.conditions || {}, works = Array.isArray(c.works) ? c.works : []; return { ...p, schema: 4, conditions: { ...c, laws: law ? [law] : [], works: Number(dig) >= 10 && !works.includes('dig') ? [...works, 'dig'] : works } }; },
 };
 export function upgrade(p) {
   if (!p || typeof p !== 'object') throw new Error('사업 자료가 아닙니다.');
@@ -33,7 +36,8 @@ export function upgrade(p) {
   const base = newProject(), ids = new Set(WORKS.map((w) => w.id));
   const out = { ...base, ...p, conditions: { ...base.conditions, ...p.conditions } };
   out.conditions.works = (Array.isArray(out.conditions.works) ? out.conditions.works : []).filter((w) => ids.has(w));
-  for (const [k, list] of [['law', LAWS], ['exec', EXECUTORS], ['facility', FACILITY]]) if (!list.some((x) => x.id === out.conditions[k])) out.conditions[k] = '';
+  for (const [k, ok] of [['laws', LAWS], ['uses', BUILDING_USES]]) out.conditions[k] = (Array.isArray(out.conditions[k]) ? out.conditions[k] : []).filter((x) => ok.some((o) => o.id === x));
+  for (const [k, list] of [['exec', EXECUTORS], ['facility', FACILITY]]) if (!list.some((x) => x.id === out.conditions[k])) out.conditions[k] = '';
   out.selected = (Array.isArray(out.selected) ? out.selected : []).filter((s) => /^\d{19}$/.test(s?.pnu)).map((s) => ({ pnu: s.pnu, label: String(s.label || s.pnu) }));
   if (!PROJECT_TYPES.some((t) => t.id === out.type)) out.type = base.type;
   if (!REGIONS.some((t) => t.id === out.region)) out.region = base.region;

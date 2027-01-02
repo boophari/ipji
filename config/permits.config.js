@@ -4,12 +4,12 @@
  * 각 규칙의 check(c)는 { status, reason, trace }를 돌려줍니다.
  *   status: 'hit' 대상일 가능성이 큼 / 'none' 해당 없음 / 'ask' 정보가 더 필요함
  *   trace:  [[항목, 내용]] 화면에 '판단 과정'으로 보이는 순서
- *   c: { area 사업면적, length 길이(km), zones {용도지역: 면적}, works Set, dig, forest 임야 편입면적,
+ *   c: { area 사업면적, length 길이(km), zones {용도지역: 면적}, works Set, forest 임야 편입면적,
  *        farm 농지 { area, kinds, count, missing, zoned 농업진흥지역 }, statusOf(규제id),
- *        law, exec, facility ('' 는 미정), has(규제id), areaOf(규제id) }
+ *        laws Set 근거 법령, exec, facility ('' 는 미정), has(규제id), areaOf(규제id) }
  * tasks: 화면에서 하나씩 체크하는 확인 목록. 순서와 저장이 연결되므로 새 항목은 맨 뒤에 추가해주세요.
  */
-import { LAWS, EXECUTORS, nameOf } from './laws.config.js';
+import { EXECUTORS, nameOf, lawNames } from './laws.config.js';
 
 export const CHECKED_ON = '2026-12-30';
 
@@ -45,8 +45,8 @@ function overDevSize(c) {
   const one = z.find(([k, a]) => a >= devLimit(k)); if (one) return `${one[0]} ${n(one[1])}㎡, 기준 ${n(devLimit(one[0]))}㎡ 미만`;
   const max = Math.max(...z.map(([k]) => devLimit(k))); return c.area >= max ? `전체 ${n(c.area)}㎡, 기준 ${n(max)}㎡ 미만` : false;
 }
-const planned = (c) => c.law === 'plan' || c.facility === 'yes';
-const lawRow = (c) => ['근거 법령', c.law ? nameOf(LAWS, c.law) : '선택 안 함'];
+const planned = (c) => c.laws.has('plan') || c.facility === 'yes';
+const lawRow = (c) => ['근거 법령', lawNames([...c.laws], 'short').join(', ') || '선택 안 함'];
 const facilityRow = (c) => ['도시계획시설', planned(c) ? '결정함' : c.facility === 'no' ? '결정하지 않음' : '선택 안 함'];
 const lengthText = (c) => c.length ? `, 길이 ${c.length}km` : '';
 
@@ -61,7 +61,7 @@ function checkDev(c) {
   if (c.exec === 'local') return build ? out('ask', (land ? '지방자치단체가 직접 시행하는 형질변경은 허가 대상이 아닙니다. ' : '') + '건축은 이 예외에 들어 있지 않으므로 건축협의에서 함께 처리되는지 확인해주세요.') : out('none', '지방자치단체가 공익 목적으로 직접 시행하는 형질변경은 허가 대상이 아닙니다.');
   const over = overDevSize(c);
   trace.push(['허가 규모', over === null ? '용도지역 확인 필요' : over ? over + ' 초과' : '용도지역별 기준 이내']);
-  if (c.law === 'rural') return out('hit', '시행자가 지방자치단체가 아니어서 허가 대상입니다. 시행계획 승인 때 의제 처리할 수 있습니다.');
+  if (c.laws.has('rural')) return out('hit', '시행자가 지방자치단체가 아니어서 허가 대상입니다. 시행계획 승인 때 의제 처리할 수 있습니다.');
   if (over) return out('hit', `허가할 수 있는 규모를 넘습니다. (${over}) 도시계획시설 결정이나 지구단위계획을 검토해주세요.`);
   return out('hit', '건축이나 땅 모양 변경이 있습니다.');
 }
@@ -100,14 +100,18 @@ function checkDisaster(c) {
   if (c.works.size === 1 && c.works.has('reuse')) return out('ask', '조성이 끝난 부지에서 형질변경과 불투수면 증가가 없으면 제외됩니다. 해당하는지 확인해주세요.');
   if (planned(c)) return out('hit', `도시·군계획시설사업 실시계획 인가 전에 ${kind} 협의를 받습니다.`);
   if (c.forest >= S) { trace.push(['산지전용', `임야 ${n(c.forest)}㎡`]); return out('hit', `산지전용 면적이 ${n(c.forest)}㎡로 기준 이상입니다. ${kind} 협의를 받습니다.`); }
-  if (c.law === 'rural') return out('hit', `시행계획 수립 전에 ${kind} 협의를 검토해주세요. 마을 건설·재개발, 정주생활권개발에 해당하는 사업인지 확인이 필요합니다.`);
-  if (c.law === 'permit') {
+  if (c.laws.has('rural')) return out('hit', `시행계획 수립 전에 ${kind} 협의를 검토해주세요. 마을 건설·재개발, 정주생활권개발에 해당하는 사업인지 확인이 필요합니다.`);
+  /* 지원 근거 법령만 고른 경우: 지침은 농어촌정비법 조항을 준용하도록 하므로 절차를 더 확인해야 함 */
+  const support = ['balance', 'life'].some((x) => c.laws.has(x)), route = ['permit', 'space', 'etc'].filter((x) => c.laws.has(x)), follow = '사업 지침은 농어촌정비법의 생활환경정비사업 조항을 준용합니다. 시행계획 승인으로 추진한다면 근거 법령에 농어촌정비법도 선택해주세요.';
+  if (route.length === 1 && route[0] === 'permit') {
     const over = overDevSize(c); trace.push(['개발행위허가 규모', over === null ? '용도지역 확인 필요' : over ? over + ' 초과' : '용도지역별 기준 이내']);
     if (over === null) return out('ask', '용도지역을 확인하지 못했습니다.');
+    if (!over && support) return out('ask', follow);
     if (!over) return out('none', '개발행위허가는 용도지역별 허가 규모를 넘을 때만 대상입니다. 시·군 조례의 규모가 더 작은지 확인해주세요.');
     return c.exec === 'local' ? out('ask', '허가 규모를 넘지만 지방자치단체가 직접 시행하는 사업입니다. 협의 대상인지 재난 담당부서에 확인해주세요.') : out('hit', `개발행위허가 규모를 넘어 ${kind} 협의를 받습니다. (${over})`);
   }
-  return out('ask', c.law ? '승인으로 함께 처리되는 인허가 중에 협의 대상이 있는지 확인해주세요.' : '근거 법령을 선택하면 판단할 수 있습니다.');
+  if (support && !route.length) return out('ask', follow);
+  return out('ask', route.length ? '승인으로 함께 처리되는 인허가 중에 협의 대상이 있는지 확인해주세요.' : '근거 법령을 선택하면 판단할 수 있습니다.');
 }
 
 function checkFarm(c) {
@@ -161,11 +165,9 @@ export const PERMITS = [
     tasks: ['근거 법령의 사업이 시행령 별표 1에 들어 있는지 확인', '의제되는 인허가 중 협의 대상이 있는지 확인', '같은 시행자의 같은 종류 사업과 면적을 합산해야 하는지 확인', '부지가 자연재해위험개선지구에 들어 있는지 확인', '협의 기간을 사업 일정에 반영'] },
   { id: 'p_dig', name: '지하안전평가', law: '지하안전관리에관한특별법시행령', agency: '국토교통부, 승인기관',
     todo: '집수정이나 엘리베이터 피트를 뺀 굴착 깊이로 판단합니다.',
-    check: (c) => c.dig == null
-      ? (c.works.size && !c.works.has('dig') && !c.works.has('build') ? { status: 'none', reason: '선택한 공사에 굴착이 없습니다.' } : { status: 'ask', reason: '굴착 깊이를 입력하면 판단할 수 있습니다.' })
-      : c.dig >= LIMITS.digFull ? { status: 'hit', reason: `굴착 깊이 ${c.dig}m로 지하안전평가 기준 ${LIMITS.digFull}m 이상입니다.` }
-      : c.dig >= LIMITS.digSmall ? { status: 'hit', reason: `굴착 깊이 ${c.dig}m로 소규모 기준 ${LIMITS.digSmall}m 이상입니다.` }
-      : { status: 'none', reason: `굴착 깊이 ${c.dig}m로 기준 ${LIMITS.digSmall}m보다 얕습니다.` } },
+    check: (c) => !c.works.size ? needWork : c.works.has('dig')
+      ? { status: 'ask', fill: false, reason: `굴착 공사가 있습니다. 가장 깊은 곳이 ${LIMITS.digSmall}m 이상이면 소규모 지하안전평가, ${LIMITS.digFull}m 이상이면 지하안전평가 대상입니다.` }
+      : { status: 'none', reason: `굴착 공사를 선택하지 않았습니다. 지하층 등으로 ${LIMITS.digSmall}m 이상 파면 대상입니다.` } },
   { id: 'p_heritage', name: '국가유산영향진단', law: '국가유산영향진단법', agency: '시·군 국가유산 담당부서',
     todo: '면적이 작아도 유존지역이나 보존지역이면 대상일 수 있습니다. 시·군에 확인해주세요.',
     check: (c) => !c.area ? { status: 'ask', reason: '사업 면적이 필요합니다.' }

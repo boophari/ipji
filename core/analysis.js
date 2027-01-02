@@ -82,11 +82,10 @@ export function analyze({ parcels, info, layers, boundary, conditions, answers =
   const zones = {}; let zoneMissing = 0;
   for (const r of rows) { if (!r.zones.length) zoneMissing++; for (const z of r.zones) zones[z] = (zones[z] || 0) + r.taken; }
   const hit = new Set(regs.filter((r) => r.status === 'hit').map((r) => r.id));
-  const dig = conditions.dig === '' || conditions.dig == null ? null : Number(conditions.dig);
   const known = (v) => (v && v !== 'unknown' ? v : ''), scale = taken ? siteArea / taken : 1, regOf = (id) => regs.find((r) => r.id === id);
   const ctx = {
-    area: siteArea, length: Number(conditions.length) || 0, works: new Set(conditions.works), dig, has: (id) => hit.has(id), nameOf: (id) => regOf(id)?.name || id,
-    law: known(conditions.law), exec: known(conditions.exec), facility: known(conditions.facility),
+    area: siteArea, length: Number(conditions.length) || 0, works: new Set(conditions.works), has: (id) => hit.has(id), nameOf: (id) => regOf(id)?.name || id,
+    laws: new Set((conditions.laws || []).filter(known)), exec: known(conditions.exec), facility: known(conditions.facility),
     zones: zoneMissing ? {} : Object.fromEntries(Object.entries(zones).map(([z, a]) => [z, a * scale])),
     statusOf: (id) => regOf(id)?.status,
     farm: (() => { const kinds = REGULATIONS.find((r) => r.id === 'farm').jimok, on = rows.filter((r) => kinds.includes(r.jimok)); return { area: on.reduce((s, r) => s + r.taken, 0) * scale, kinds: [...new Set(on.map((r) => r.jimok))], count: on.length, missing: rows.filter((r) => !r.jimok).length, zoned: regOf('farm').found.some((f) => f.rel === 'hit' && f.names.some((x) => !x.startsWith('지목 '))) }; })(),

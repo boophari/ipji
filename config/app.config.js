@@ -1,7 +1,7 @@
 /* 앱 전체 설정. 팀이나 지역이 늘어나면 이 파일만 고치면 됩니다. */
 export const APP = {
   name: '농촌계획 도우미(경북)',
-  version: '0.8.0',
+  version: '0.9.0',
   origin: 'http://localhost:8000',
 };
 
