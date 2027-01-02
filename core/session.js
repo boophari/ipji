@@ -32,12 +32,17 @@ export const isSelected = (pnu) => S.project.selected.some((s) => s.pnu === pnu)
 export const missingShapes = () => S.project.selected.filter((s) => !S.parcels.has(s.pnu));
 export const complete = () => S.project.selected.length > 0 && !S.loading && !missingShapes().length;
 
+/* 직접 확인한 답. 필지나 경계가 바뀌면 다시 확인해야 하므로 그때의 땅과 묶어 둡니다 */
+const landKey = (p) => { let h = 5381; for (const c of p.selected.map((s) => s.pnu).sort().join() + JSON.stringify(p.boundary || '')) h = (h * 33 ^ c.charCodeAt(0)) >>> 0; return String(h); };
+const answers = (p) => Object.fromEntries(Object.entries(p.checks).filter(([, v]) => v?.answer && v.land === landKey(p)).map(([id, v]) => [id, v.answer]));
+export function setAnswer(id, answer) { S.project.checks[id] = { ...S.project.checks[id], answer, land: landKey(S.project), done: false }; changed('conditions'); }
+
 export function recompute() {
   const p = S.project; if (!p) return;
   const parcels = p.selected.map((s) => S.parcels.get(s.pnu)).filter(Boolean);
   const layers = new Map(S.layers);
   for (const [id, im] of Object.entries(p.imports)) layers.set(id, { ok: true, imported: true, features: im.features, source: `${im.source} · ${im.date}` });
-  S.result = analyze({ parcels, info: S.info, layers, boundary: boundaryTM(), conditions: p.conditions });
+  S.result = analyze({ parcels, info: S.info, layers, boundary: boundaryTM(), conditions: p.conditions, answers: answers(p) });
   if (!S.loading && !missingShapes().length) p.summary = { count: S.result.total.count, area: S.result.total.taken, hit: S.result.counts.hit };
 }
 const changed = (what) => { recompute(); touch(); emit(what); };

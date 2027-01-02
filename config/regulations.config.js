@@ -1,12 +1,14 @@
 /* 입지규제 목록 (땅에 이미 지정된 것).
- * 규제를 추가하려면 배열에 한 덩어리를 추가하면 화면, 분석, 엑셀, PDF에 모두 반영됩니다.
+ * 규제를 추가하려면 배열에 한 덩어리를 추가하면 화면, 분석, PDF에 모두 반영됩니다.
  *
  *  id      저장 자료와 연결되는 이름. 한 번 정하면 바꾸지 말아주세요.
  *  match   토지이용계획의 지역·지구 이름에서 찾을 말
  *  not     match에 걸려도 제외할 말
  *  jimok   해당하는 지목 / owner 해당하는 소유구분(national, public)
  *  layer   브이월드 도면 이름 (겹치는 면적 계산과 지도 표시용)
- *  auto    false면 자동으로 알 수 없어 '직접 확인'으로 표시
+ *  auto    false면 자동으로 알 수 없어 '직접 확인'으로 표시. 사용자가 '해당/해당 없음'을 적으면 그 답을 따릅니다
+ *  manualNote, how  직접 확인할 때 보여줄 설명과 순서
+ *  jimokName, jimokNote  지목만으로 해당할 때 쓰는 이름과 설명
  */
 const law = (n) => 'https://www.law.go.kr/법령/' + n;
 const EUM = ['토지이음', 'https://www.eum.go.kr/'];
@@ -19,11 +21,11 @@ export const GROUP_LOOK = {
 
 export const REGULATIONS = [
   { id: 'farm', name: '농지·농업진흥지역', group: '농지·산지', color: '#C98A00',
-    match: /농업진흥구역|농업보호구역|농업진흥지역/, jimok: ['전', '답', '과수원'], layer: 'LT_C_AGRIXUE101',
+    match: /농업진흥구역|농업보호구역|농업진흥지역/, jimok: ['전', '답', '과수원'], jimokName: '농지', jimokNote: '용도지역과 관계없이 농지전용 대상입니다.', layer: 'LT_C_AGRIXUE101',
     todo: '농지전용 허가 또는 협의를 검토해주세요. 농업진흥지역이면 들어갈 수 있는 시설이 제한됩니다.',
     agency: '시·군 농지 담당부서', law: '농지법', link: ['농지공간포털', 'https://njy.mafra.go.kr/'] },
   { id: 'forest', name: '산지·보전산지', group: '농지·산지', color: '#2F8F4E',
-    match: /산지|임업용|공익용/, jimok: ['임야'],
+    match: /산지|임업용|공익용/, jimok: ['임야'], jimokName: '산지',
     todo: '산지전용 허가 또는 협의를 검토해주세요. 보전산지는 행위가 제한됩니다.',
     agency: '시·군 산림 담당부서', law: '산지관리법', link: ['산지정보시스템', 'https://www.forestland.go.kr/'] },
   { id: 'forestguard', name: '산림보호구역', group: '농지·산지', color: '#1E6E3A',
@@ -60,9 +62,10 @@ export const REGULATIONS = [
     todo: '보존지역의 건축 허용기준과 현상변경 허가 대상인지 확인해주세요.',
     agency: '시·군 국가유산 담당부서', law: '문화유산의보존및활용에관한법률', link: ['국가유산청', 'https://www.khs.go.kr/'] },
   { id: 'buried', name: '매장유산 유존지역', group: '국가유산·교육', color: '#B07AA0',
-    match: /매장(문화재|유산)|유존지역/, noneNote: '토지이용계획에 표시되지 않는 곳도 있습니다. 국가유산 지도에서 한 번 더 확인해주세요.',
-    todo: '공사 전에 유존지역 평가나 조사가 필요한지 확인해주세요.',
-    agency: '시·군 국가유산 담당부서', law: '매장유산보호및조사에관한법률', link: ['국가유산청', 'https://www.khs.go.kr/'] },
+    match: /매장(문화재|유산)|유존지역/, auto: false, manualNote: '토지이용계획만으로는 알 수 없습니다. 국가유산보존관리지도에서 확인해주세요.',
+    how: ['국가유산보존관리지도를 엽니다.', "'통합검색'에서 '매장유산'을 선택합니다.", "국가유산명에 마을 이름(예: 임포)을 넣고 검색합니다.", "'문화유적분포지도'와 '매장유산유존지역' 결과를 모두 확인합니다.", '유적이 사업지와 겹치거나 가까운지 지도에서 확인합니다.'],
+    todo: '유존지역이면 공사 전에 국가유산청과 협의해야 합니다. 시·군 국가유산 담당부서에 먼저 확인해주세요.',
+    agency: '시·군 국가유산 담당부서', law: '매장유산보호및조사에관한법률', link: ['국가유산보존관리지도', 'https://gis-heritage.go.kr/newMap.do'] },
   { id: 'school', name: '교육환경보호구역', group: '국가유산·교육', color: '#D0563F',
     match: /교육환경|상대보호구역|절대보호구역|학교환경위생/, layer: 'LT_C_UO101',
     todo: '금지되는 시설인지 확인하고, 필요하면 교육지원청 심의를 받아주세요.',

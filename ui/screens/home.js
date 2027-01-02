@@ -3,6 +3,7 @@ import { tile, esc, num, m2, icon, actions, ask, sheet, toast } from '../dom.js'
 import { storage } from '../../data/storage.js';
 import { hasKey, canConnect } from '../../data/source.vworld.js';
 import { installRow, openInstall } from '../install.js';
+import { demoProject } from '../../data/source.demo.js';
 import { newProject, upgrade } from '../../data/project.js';
 import { PROJECT_TYPES, APP } from '../../config/app.config.js';
 
@@ -17,14 +18,14 @@ export async function home(app, go) {
     <div class="intro"><div class="lead" style="margin-bottom:22px"><h1>${real.length ? '이어서 검토할 사업을<br>선택해주세요' : '사업지의 규제와 인허가를<br>한 번에 확인합니다'}</h1>${real.length ? '' : '<p>지도에서 필지만 선택하면 나머지는 찾아드립니다.</p>'}<button class="btn only-pc" data-act="new">새 사업 검토하기</button></div><div class="${real.length ? 'only-pc' : ''}">${art}</div></div>
     <div class="gap-l">
     ${real.length ? `<section class="card" style="padding:12px 22px">${real.map((p) => `<div style="display:flex;align-items:center"><button class="row" style="margin-right:0" data-act="open" data-id="${p.id}">${tile('folder')}<span class="grow"><b>${esc(p.name)}</b><span class="small">${esc(type(p))}<br>${line(p)}</span></span>${p.summary?.count ? `<span class="tag ${p.summary.hit ? 'warn' : 'gray'}">검토 ${p.summary.hit}건</span>` : ''}</button><button class="icon" style="margin-right:-12px" data-act="more" data-id="${p.id}" aria-label="${esc(p.name)} 더보기">${icon('more')}</button></div>`).join('')}</section>` : ''}
-    <section class="card" style="padding:12px 22px">${installRow()}${hasKey() ? '' : `<button class="row" data-act="settings">${tile('plug', '#c2570c', '#fff0e2')}<span class="grow"><b>브이월드 연결하기</b><span class="small">실제 필지를 조회하려면 필요합니다</span></span>${icon('next')}</button>`}<button class="row" data-act="demo">${tile('eye', '#087f5b', '#e0f6ef')}<span class="grow"><b>예시 사업 둘러보기</b><span class="small">연결하지 않아도 사용할 수 있습니다</span></span>${icon('next')}</button></section>
+    <section class="card fold" style="padding:12px 22px">${installRow()}${hasKey() ? '' : `<button class="row" data-act="settings">${tile('plug', '#c2570c', '#fff0e2')}<span class="grow"><b>브이월드 연결하기</b><span class="small">실제 필지를 조회하려면 필요합니다</span></span>${icon('next')}</button>`}${canConnect() ? '' : `<button class="row" data-act="demo">${tile('eye', '#087f5b', '#e0f6ef')}<span class="grow"><b>예시 사업 둘러보기</b><span class="small">연결하지 않아도 사용할 수 있습니다</span></span>${icon('next')}</button>`}</section>
     <p class="small" style="padding:6px 4px">${canConnect() ? '사업은 이 기기의 이 브라우저에만 저장됩니다. 다른 사람에게는 보이지 않습니다.' : '체험 화면입니다. 실제 업무는 PC나 휴대폰에 설치한 앱에서 해주세요.'}<br>버전 ${APP.version}</p></div>
     </main><div class="foot"><button class="btn" data-act="new">새 사업 검토하기</button></div></div>`;
   actions(app, {
     install: openInstall, settings: () => go('settings'), new: () => go('new'), open: (d) => go(`p-${d.id}-map`),
     async demo() {
       let p = demo;
-      if (!p) { p = newProject({ mode: 'demo', name: '예시면 기초생활거점조성사업', selected: [47, 48, 38].map((n) => ({ pnu: '47999250211' + String(100 + n).padStart(4, '0') + String(n % 4).padStart(4, '0'), label: '예시리' })), conditions: { works: ['build', 'road'], dig: '', floorArea: '980', siteArea: '', length: '', memo: '', law: 'rural', exec: 'local', facility: 'no', buildArea: '620', floors: '2', use: '문화·복지시설' } }); await storage.put(p); }
+      if (!p) { p = demoProject(); await storage.put(p); }
       go(`p-${p.id}-map`);
     },
     more(d) {

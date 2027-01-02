@@ -1,4 +1,5 @@
 /* 예시 자료: 인터넷이나 인증키 없이 앱을 둘러볼 때 씁니다. 모두 지어낸 땅입니다. */
+import { newProject } from './project.js';
 import { makeParcel } from './parsers.js';
 import { area } from '../core/geometry.js';
 import { fromTM, toTM } from '../core/projection.js';
@@ -50,3 +51,6 @@ export const demoSource = {
   ledger: async (pnu) => { ready(); return wait(facts.get(pnu).ledger); },
   price: async (pnu) => { ready(); return wait(facts.get(pnu).price); },
 };
+
+/* 예시 사업. 인증키를 쓸 수 없는 체험 화면과 시험에서만 씁니다 */
+export const demoProject = () => newProject({ mode: 'demo', name: '예시면 기초생활거점조성사업', selected: [47, 48, 38].map((n) => ({ pnu: '47999250211' + String(100 + n).padStart(4, '0') + String(n % 4).padStart(4, '0'), label: '예시리' })), conditions: { works: ['build', 'road'], dig: '', floorArea: '980', siteArea: '', length: '', memo: '', law: 'rural', exec: 'local', facility: 'no', buildArea: '620', floors: '2', use: '문화·복지시설' } });

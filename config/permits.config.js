@@ -5,6 +5,7 @@
  *   status: 'hit' 대상일 가능성이 큼 / 'none' 해당 없음 / 'ask' 정보가 더 필요함
  *   trace:  [[항목, 내용]] 화면에 '판단 과정'으로 보이는 순서
  *   c: { area 사업면적, length 길이(km), zones {용도지역: 면적}, works Set, dig, forest 임야 편입면적,
+ *        farm 농지 { area, kinds, count, missing, zoned 농업진흥지역 }, statusOf(규제id),
  *        law, exec, facility ('' 는 미정), has(규제id), areaOf(규제id) }
  * tasks: 화면에서 하나씩 체크하는 확인 목록. 순서와 저장이 연결되므로 새 항목은 맨 뒤에 추가해주세요.
  */
@@ -109,7 +110,18 @@ function checkDisaster(c) {
   return out('ask', c.law ? '승인으로 함께 처리되는 인허가 중에 협의 대상이 있는지 확인해주세요.' : '근거 법령을 선택하면 판단할 수 있습니다.');
 }
 
+function checkFarm(c) {
+  const f = c.farm, zones = Object.keys(c.zones).join(', '), trace = [['지목', f.count ? `${f.kinds.join(', ')} ${f.count}필지` : f.missing ? '확인 안 됨' : '농지 없음'], ['농지 편입면적', `${n(f.area)}㎡`], ['용도지역', (zones || '확인 안 됨') + (f.count ? ' (구분 없이 대상)' : '')], ['농업진흥지역', f.zoned ? '해당' : c.statusOf('farm') === 'fail' ? '확인 안 됨' : '해당 없음']], out = (status, reason) => ({ status, reason, trace, fill: false });
+  if (f.count) return out('hit', `농지(${f.kinds.join(', ')}) ${n(f.area)}㎡가 들어 있습니다. ` + (f.zoned ? '농업진흥지역이라 들어갈 수 있는 시설이 제한됩니다.' : '용도지역과 관계없이 전용 허가나 협의를 검토해주세요.') + (f.missing ? ` ${f.missing}필지는 지목을 확인하지 못했습니다.` : ''));
+  if (f.missing || !c.area) return out('ask', '지목을 확인하지 못했습니다. 토지대장을 확인해주세요.');
+  if (f.zoned) return out('ask', '지목은 농지가 아니지만 농업진흥지역입니다. 실제로 농사를 짓는 땅인지 확인해주세요.');
+  return out('none', '지목이 전, 답, 과수원인 필지가 없습니다.');
+}
+
 export const PERMITS = [
+  { id: 'p_farm', name: '농지전용 허가·협의', law: '농지법', agency: '시·군 농지 담당부서',
+    todo: '전, 답, 과수원을 다른 용도로 쓰려면 계획관리지역이라도 농지전용 절차가 필요합니다. 농지보전부담금도 예산에 반영해주세요.', check: checkFarm,
+    tasks: ['시행계획 승인 등 다른 절차로 의제 처리할 수 있는지 확인', '이미 농지전용협의를 거친 농지인지 확인', '농지보전부담금과 감면 대상인지 확인', '농업진흥지역이면 설치할 수 있는 시설인지 확인', '지목과 실제 이용 상태가 다른 필지가 있는지 확인'] },
   { id: 'p_dev', name: '개발행위허가', law: '국토의계획및이용에관한법률', agency: '시·군 도시계획 담당부서',
     todo: '의제 처리할 수 있는지, 도시·군계획조례에 다르게 정한 내용이 있는지 확인해주세요.', check: checkDev,
     tasks: ['시행자가 지방자치단체인지, 지정이나 위탁인지 확인', '도시·군계획조례의 허가 규모와 예외 확인', '시행계획 승인이나 건축협의로 의제 처리할지 결정'] },
@@ -159,5 +171,6 @@ export const PERMITS = [
     check: (c) => !c.area ? { status: 'ask', reason: '사업 면적이 필요합니다.' }
       : c.has('buried') || c.has('heritage') ? { status: 'hit', reason: '국가유산 관련 지역이 들어 있습니다.' }
       : c.area >= LIMITS.heritage ? { status: 'hit', reason: `사업 면적 ${n(c.area)}㎡로 기준 ${n(LIMITS.heritage)}㎡ 이상입니다.` }
+      : c.statusOf('buried') === 'manual' ? { status: 'ask', fill: false, reason: `사업 면적은 기준 ${n(LIMITS.heritage)}㎡보다 작습니다. 매장유산 유존지역인지 확인하면 판단할 수 있습니다.` }
       : { status: 'none', reason: `사업 면적 ${n(c.area)}㎡로 기준 ${n(LIMITS.heritage)}㎡보다 작습니다.` } },
 ].map((p) => ({ ...p, group: '인허가', lawUrl: law(p.law), link: ['국가법령정보센터', law(p.law)] }));

@@ -1,6 +1,7 @@
 /* PDF 조서. 한글 글꼴을 넣지 않아도 깨지지 않도록 A4 종이를 그림으로 그려 담습니다. */
 import { COLORS } from '../config/app.config.js';
 import { bounds, unionBounds } from '../core/geometry.js';
+import { relLabel } from './model.js';
 import { mapGeom, toTM } from '../core/projection.js';
 
 const W = 1240, H = 1754, L = 84, R = W - 84, F = 'Pretendard, "Noto Sans KR", "Noto Sans CJK KR", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif';
@@ -49,6 +50,8 @@ export function drawPages(m, { project, parcels, overlays }) {
   if (y + 60 + m.building.length * 48 > H - 130) add('건축개요'); else { text('건축개요', L, y + 8, { size: 28, bold: 700 }); y += 34; } table('건축개요', [{ t: '항목', w: 24 }, { t: '내용', w: 76 }], m.building, 20);
   if (y > H * 0.5) add('입지규제·인허가 검토'); else { text('입지규제·인허가 검토', L, y + 8, { size: 28, bold: 700 }); y += 34; } table('입지규제·인허가 검토', [{ t: '항목', w: 19 }, { t: '결과', w: 11 }, { t: '판단 근거', w: 28 }, { t: '할 일과 협의 기관', w: 42 }], m.items.map((i) => [i.name, i.status, i.reason + (typeof i.area === 'number' ? ` (겹침 ${n(i.area)}㎡)` : ''), `${i.todo === '-' ? '-' : `${i.todo} [${i.agency}]`}${i.done ? ' · 확인함' : ''}${i.memo ? ' · 메모: ' + i.memo : ''}`]), 17);
   add('토지조서'); table('토지조서', [{ t: '소재지·지번', w: 27 }, { t: '지목', w: 9 }, { t: '용도지역', w: 15 }, { t: '대장(㎡)', w: 11, a: 'right' }, { t: '편입(㎡)', w: 11, a: 'right' }, { t: '소유', w: 9 }, { t: '공시지가', w: 11, a: 'right' }, { t: '참고금액', w: 14, a: 'right' }], [...m.parcels.map((p) => [p.label, p.jimok, p.zone, p.ledger, p.taken, p.owner, p.price, p.money]), [`합계 ${m.total.count}필지`, '', '', m.parcels.every((p) => typeof p.ledger === 'number') ? Math.round(m.total.base * 10) / 10 : '-', Math.round(m.total.taken * 10) / 10, '', '', m.total.priced ? Math.round(m.total.money) : '-']], 17);
+  const more = m.items.filter((i) => i.raw !== 'none' && (i.trace !== '-' || i.tasks !== '-')); if (more.length) { add('인허가 판단 과정과 확인 목록'); table('인허가 판단 과정과 확인 목록', [{ t: '항목', w: 18 }, { t: '판단 과정', w: 36 }, { t: '확인 목록', w: 46 }], more.map((i) => [i.name, i.trace, i.tasks]), 17); }
+  const uses = new Map(); for (const u of m.uses) uses.set(u.label, [...(uses.get(u.label) || []), u.rel === relLabel.in ? u.name : `${u.name}(${u.rel})`]); if (uses.size) { add('필지별 토지이용계획'); table('필지별 토지이용계획', [{ t: '소재지·지번', w: 30 }, { t: '지역·지구', w: 70 }], [...uses].map(([a, b]) => [a, b.join(', ')]), 17); }
   if (m.siteMemo) para('현장 메모', m.siteMemo);
   para('유의사항', m.notices.map((s) => '· ' + s).join('\n'));
   pages.forEach((c, i) => { x = c.getContext('2d'); x.fillStyle = '#e1e4e8'; x.fillRect(L, H - 84, R - L, 1); text(`${m.app} · 사전검토용이며 공식 판정이 아닙니다`, L, H - 50, { size: 17, color: '#6b7684' }); text(`${i + 1} / ${pages.length}`, R, H - 50, { size: 17, color: '#6b7684', align: 'right' }); });

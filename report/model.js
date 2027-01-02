@@ -1,4 +1,4 @@
-/* 조서에 들어갈 내용. 엑셀과 PDF가 같은 내용을 쓰도록 여기서 한 번만 만듭니다. */
+/* 조서에 들어갈 내용. 앱 화면과 PDF가 같은 내용을 쓰도록 여기서 한 번만 만듭니다. */
 import { APP, PROJECT_TYPES, REGIONS, WORKS } from '../config/app.config.js';
 import { LAWS, EXECUTORS, FACILITY, nameOf } from '../config/laws.config.js';
 import { CHECKED_ON } from '../config/permits.config.js';

@@ -35,7 +35,7 @@ function zoneOf(uses) {
 }
 
 const DRAWN = '도면에서 겹침';
-function evalRegulation(reg, rows, layers) {
+function evalRegulation(reg, rows, layers, answer) {
   const found = [], why = new Set(); let missing = 0, overlap = 0, hasOverlap = false;
   const drawn = layers.get(reg.id) || null;
   for (const r of rows) {
@@ -54,30 +54,31 @@ function evalRegulation(reg, rows, layers) {
       if (a > Math.max(1, r.geomIn * 0.01)) { overlap += a; if (rel !== 'hit') { rel = 'hit'; names.add(DRAWN); } } else a = 0;
     }
     if (rel) { found.push({ pnu: r.pnu, label: r.label, rel, names: [...names], area: a }); names.forEach((x) => why.add(x)); }
-    const src = reg.info === 'ledger' ? (r.owner ? true : false) : !!r.uses?.length;
+    const src = reg.info === 'ledger' ? (r.owner ? true : false) : !!r.uses?.length && !(reg.jimok && !r.jimok);
     if (!src) missing++;
   }
   let status;
   if (found.some((f) => f.rel === 'hit')) status = 'hit';
-  else if (!reg.auto) status = drawn?.ok ? 'none' : 'manual';
+  else if (!reg.auto) status = drawn?.ok ? 'none' : { yes: 'hit', no: 'none' }[answer] || 'manual';
   else if (missing) status = 'fail';
   else if (found.length) status = 'touch';
   else status = 'none';
+  const told = !reg.auto && !drawn?.ok && !found.some((f) => f.rel === 'hit') && (answer === 'yes' || answer === 'no') ? answer : null, onlyJimok = status === 'hit' && reg.jimokName && [...why].every((x) => x.startsWith('지목 '));
   const names = [...why].sort((a, b) => (a === DRAWN) - (b === DRAWN));
   const reason = {
-    hit: names.join(', '),
+    hit: told ? '직접 확인한 결과 해당합니다.' : names.join(', ') + (onlyJimok && reg.jimokNote ? '. ' + reg.jimokNote : ''),
     touch: [...why].join(', ') + '과 경계가 맞닿아 있습니다.',
     fail: `${missing}필지의 자료를 받지 못해 판단하지 않았습니다.`,
-    manual: '자동으로 확인할 수 없는 항목입니다.',
-    none: drawn?.imported && !reg.auto ? '넣은 자료와 겹치지 않습니다.' : (reg.noneNote || (reg.owner ? '토지대장에 국공유지가 없습니다.' : '토지이용계획에 지정이 없습니다.')),
+    manual: reg.manualNote || '자동으로 확인할 수 없는 항목입니다.',
+    none: told ? '직접 확인한 결과 해당하지 않습니다.' : drawn?.imported && !reg.auto ? '넣은 자료와 겹치지 않습니다.' : (reg.noneNote || (reg.owner ? '토지대장에 국공유지가 없습니다.' : '토지이용계획에 지정이 없습니다.')),
   }[status];
-  return { ...reg, kind: 'reg', status, reason, found, missing, overlap: hasOverlap && overlap > 0 ? overlap : null, source: drawn?.imported ? drawn.source : null };
+  return { ...reg, name: onlyJimok ? reg.jimokName : reg.name, kind: 'reg', told, status, reason, found, missing, overlap: hasOverlap && overlap > 0 ? overlap : null, source: drawn?.imported ? drawn.source : null };
 }
 
-export function analyze({ parcels, info, layers, boundary, conditions }) {
+export function analyze({ parcels, info, layers, boundary, conditions, answers = {} }) {
   const rows = buildRows(parcels, info, boundary);
   const taken = rows.reduce((s, r) => s + r.taken, 0), siteArea = Number(conditions.siteArea) || taken;
-  const regs = REGULATIONS.map((r) => evalRegulation(r, rows, layers));
+  const regs = REGULATIONS.map((r) => evalRegulation(r, rows, layers, answers[r.id]));
   const zones = {}; let zoneMissing = 0;
   for (const r of rows) { if (!r.zones.length) zoneMissing++; for (const z of r.zones) zones[z] = (zones[z] || 0) + r.taken; }
   const hit = new Set(regs.filter((r) => r.status === 'hit').map((r) => r.id));
@@ -87,6 +88,8 @@ export function analyze({ parcels, info, layers, boundary, conditions }) {
     area: siteArea, length: Number(conditions.length) || 0, works: new Set(conditions.works), dig, has: (id) => hit.has(id), nameOf: (id) => regOf(id)?.name || id,
     law: known(conditions.law), exec: known(conditions.exec), facility: known(conditions.facility),
     zones: zoneMissing ? {} : Object.fromEntries(Object.entries(zones).map(([z, a]) => [z, a * scale])),
+    statusOf: (id) => regOf(id)?.status,
+    farm: (() => { const kinds = REGULATIONS.find((r) => r.id === 'farm').jimok, on = rows.filter((r) => kinds.includes(r.jimok)); return { area: on.reduce((s, r) => s + r.taken, 0) * scale, kinds: [...new Set(on.map((r) => r.jimok))], count: on.length, missing: rows.filter((r) => !r.jimok).length, zoned: regOf('farm').found.some((f) => f.rel === 'hit' && f.names.some((x) => !x.startsWith('지목 '))) }; })(),
     forest: rows.filter((r) => r.jimok === '임야').reduce((s, r) => s + r.taken, 0) * scale,
     areaOf: (id) => { const r = regOf(id), on = new Set(r.found.filter((f) => f.rel === 'hit').map((f) => f.pnu)); return (r.overlap ?? rows.filter((x) => on.has(x.pnu)).reduce((s, x) => s + x.taken, 0)) * scale; },
   };

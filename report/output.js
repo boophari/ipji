@@ -1,6 +1,6 @@
 /* 파일 내보내기. 휴대폰 앱에서는 공유 창, PC에서는 내려받기를 씁니다. */
 import { RUNTIME, IOS, ANDROID } from '../data/runtime.js';
-const MIME = { xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', pdf: 'application/pdf', json: 'application/json', hwp: 'application/x-hwp' };
+const MIME = { pdf: 'application/pdf', json: 'application/json', hwp: 'application/x-hwp' };
 export const canSave = () => RUNTIME !== 'preview' || !!globalThis.NativeShare;
 /* 휴대폰 웹앱에서 공유 창으로 보낼 수 있으면 파일을, 아니면 null을 돌려줍니다 */
 export function shareable(bytes, name, ext) {
